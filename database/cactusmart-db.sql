@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS auction (
     cactus_id     INTEGER        NOT NULL UNIQUE REFERENCES cactus(id) ON DELETE CASCADE,
     start_price   NUMERIC(10,2)  NOT NULL CHECK (start_price >= 0),
     current_price NUMERIC(10,2)  NOT NULL,
-    bid_increment NUMERIC(10,2)  NOT NULL DEFAULT 2.50,
+    bid_increment NUMERIC(10,2)  NOT NULL DEFAULT 50.00,
     ends_at       TIMESTAMPTZ    NOT NULL,
     is_active     BOOLEAN        NOT NULL DEFAULT TRUE,
     created_at    TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
@@ -91,16 +91,16 @@ CREATE INDEX idx_bid_auction ON bid(auction_id);
 CREATE INDEX idx_bid_user    ON bid(user_id);
 CREATE INDEX idx_bid_placed  ON bid(placed_at DESC);
 
--- ─── SEED DATA ───────────────────────────────────────────────
+-- ─── SEED DATA (prices in Indian rupees) ─────────────────────
 INSERT INTO cactus (name, description, category_id, base_price) VALUES
-  ('Golden Barrel',    'Classic spherical cactus with golden spines. Ideal for sunny windowsills.', 1, 24.99),
-  ('Saguaro Giant',    'Iconic multi-armed cactus of the American Southwest. A statement plant.',   2, 89.99),
-  ('Moon Cactus',      'Brilliantly colored grafted cactus. Available in red, orange, and pink.',  3, 14.99),
-  ('Christmas Cactus', 'Winter-blooming with vivid red or pink flowers. Prefers indirect light.',  4, 18.50),
-  ('Prickly Pear',     'Flat paddles with edible summer fruit. Drought-tolerant and cold-hardy.',  2, 22.00),
-  ('Bishop''s Cap',    'Star-shaped cross-section and slow growth. Highly prized by collectors.',  3, 45.00),
-  ('Ferocactus',       'Dense globe with hooked spines. Near-zero maintenance indoors.',           1, 31.00),
-  ('Peruvian Torch',   'Tall columnar Andean species with large nocturnal white flowers.',         2, 55.00);
+  ('Golden Barrel',    'Classic spherical cactus with golden spines. Ideal for sunny windowsills.', 1, 499.00),
+  ('Saguaro Giant',    'Iconic multi-armed cactus of the American Southwest. A statement plant.',   2, 1799.00),
+  ('Moon Cactus',      'Brilliantly colored grafted cactus. Available in red, orange, and pink.',  3, 299.00),
+  ('Christmas Cactus', 'Winter-blooming with vivid red or pink flowers. Prefers indirect light.',  4, 349.00),
+  ('Prickly Pear',     'Flat paddles with edible summer fruit. Drought-tolerant and cold-hardy.',  2, 449.00),
+  ('Bishop''s Cap',    'Star-shaped cross-section and slow growth. Highly prized by collectors.',  3, 899.00),
+  ('Ferocactus',       'Dense globe with hooked spines. Near-zero maintenance indoors.',           1, 599.00),
+  ('Peruvian Torch',   'Tall columnar Andean species with large nocturnal white flowers.',         2, 1099.00);
 
 -- Seed media
 INSERT INTO media (cactus_id, type, url, sort_order) VALUES
@@ -115,23 +115,23 @@ INSERT INTO media (cactus_id, type, url, sort_order) VALUES
 
 -- Seed auctions (active for 48 h from now)
 INSERT INTO auction (cactus_id, start_price, current_price, bid_increment, ends_at) VALUES
-  (1, 24.99,  38.50, 2.50,  NOW() + INTERVAL '2 hours 34 minutes'),
-  (2, 89.99, 125.00, 5.00,  NOW() + INTERVAL '3 hours 45 minutes'),
-  (4, 18.50,  31.00, 2.50,  NOW() + INTERVAL '5 hours 12 minutes'),
-  (6, 45.00,  72.00, 5.00,  NOW() + INTERVAL '1 hour 8 minutes');
+  (1,  499.00,  770.00,  50.00,  NOW() + INTERVAL '2 hours 34 minutes'),
+  (2, 1799.00, 2500.00, 100.00,  NOW() + INTERVAL '3 hours 45 minutes'),
+  (4,  349.00,  620.00,  50.00,  NOW() + INTERVAL '5 hours 12 minutes'),
+  (6,  899.00, 1440.00, 100.00,  NOW() + INTERVAL '1 hour 8 minutes');
 
 -- Seed bids
 INSERT INTO bid (auction_id, user_id, amount, placed_at) VALUES
-  (1,(SELECT id FROM users WHERE username='carol_m'), 30.00, NOW() - INTERVAL '1 hour'),
-  (1,(SELECT id FROM users WHERE username='bob_k'),   35.00, NOW() - INTERVAL '18 minutes'),
-  (1,(SELECT id FROM users WHERE username='alice_t'), 38.50, NOW() - INTERVAL '2 minutes'),
-  (2,(SELECT id FROM users WHERE username='alice_t'),115.00, NOW() - INTERVAL '30 minutes'),
-  (2,(SELECT id FROM users WHERE username='dave_r'), 125.00, NOW() - INTERVAL '5 minutes'),
-  (3,(SELECT id FROM users WHERE username='carol_m'), 27.00, NOW() - INTERVAL '45 minutes'),
-  (3,(SELECT id FROM users WHERE username='dave_r'),  31.00, NOW() - INTERVAL '12 minutes'),
-  (4,(SELECT id FROM users WHERE username='bob_k'),   55.00, NOW() - INTERVAL '2 hours'),
-  (4,(SELECT id FROM users WHERE username='alice_t'), 65.00, NOW() - INTERVAL '22 minutes'),
-  (4,(SELECT id FROM users WHERE username='carol_m'), 72.00, NOW() - INTERVAL '3 minutes');
+  (1,(SELECT id FROM users WHERE username='carol_m'),  600.00, NOW() - INTERVAL '1 hour'),
+  (1,(SELECT id FROM users WHERE username='bob_k'),    700.00, NOW() - INTERVAL '18 minutes'),
+  (1,(SELECT id FROM users WHERE username='alice_t'),  770.00, NOW() - INTERVAL '2 minutes'),
+  (2,(SELECT id FROM users WHERE username='alice_t'), 2300.00, NOW() - INTERVAL '30 minutes'),
+  (2,(SELECT id FROM users WHERE username='dave_r'),  2500.00, NOW() - INTERVAL '5 minutes'),
+  (3,(SELECT id FROM users WHERE username='carol_m'),  540.00, NOW() - INTERVAL '45 minutes'),
+  (3,(SELECT id FROM users WHERE username='dave_r'),   620.00, NOW() - INTERVAL '12 minutes'),
+  (4,(SELECT id FROM users WHERE username='bob_k'),   1100.00, NOW() - INTERVAL '2 hours'),
+  (4,(SELECT id FROM users WHERE username='alice_t'), 1300.00, NOW() - INTERVAL '22 minutes'),
+  (4,(SELECT id FROM users WHERE username='carol_m'), 1440.00, NOW() - INTERVAL '3 minutes');
 
 -- ─── FUNCTION: auto-update updated_at ────────────────────────
 CREATE OR REPLACE FUNCTION set_updated_at()

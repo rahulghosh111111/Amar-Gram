@@ -10,6 +10,7 @@ import { useAuth }      from '../context/AuthContext';
 import { useAuthModal } from '../context/AuthModalContext';
 import { useToast }     from '../context/ToastContext';
 import { cn }           from '../utils/cn';
+import { formatPrice } from '@/utils/money';
 
 // ── Types ─────────────────────────────────────────────────────
 interface ActiveAuction {
@@ -143,10 +144,10 @@ function AuctionCard({
         {/* Price row */}
         <div className="flex items-baseline gap-2">
           <span className="text-2xl font-semibold text-red-500">
-            ${Number(item.currentPrice).toFixed(2)}
+            {formatPrice(Number(item.currentPrice))}
           </span>
           <span className="text-xs text-gray-400 dark:text-gray-500">
-            started ${Number(item.startPrice).toFixed(2)}
+            started {formatPrice(Number(item.startPrice))}
           </span>
           {pctAboveStart > 0 && (
             <span className="text-[11px] font-semibold text-cactus-600 dark:text-cactus-400 ml-auto">
@@ -320,7 +321,7 @@ export function AuctionsPage() {
           {[
             { label:'Active Auctions', value:auctions.length,              sub:'ongoing right now'  },
             { label:'Total Bids',      value:totalBids,                    sub:'placed across all'  },
-            { label:'Highest Bid',     value:`$${highestBid.toFixed(2)}`,  sub:`on ${endingSoon}`  },
+            { label:'Highest Bid',     value:`${formatPrice(highestBid)}`,  sub:`on ${endingSoon}`  },
           ].map(({ label, value, sub }) => (
             <div key={label} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4">
               <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">{label}</p>

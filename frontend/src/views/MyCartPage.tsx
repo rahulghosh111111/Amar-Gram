@@ -1,59 +1,27 @@
 'use client';
 
 // src/views/MyCartPage.tsx
-import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { EmptyState } from '../components/ui/EmptyState';
+import { useStoreConfig, estimateTotals } from '../hooks/useStoreConfig';
+import { formatPrice } from '../utils/money';
 import { cn } from '../utils/cn';
 
-const SHIPPING_THRESHOLD = 75; // free shipping above this
-const SHIPPING_COST      = 9.99;
-const TAX_RATE           = 0.08; // 8%
-
-// ── Promo codes (mock) ─────────────────────────────────────────
-const PROMO_CODES: Record<string, { discount: number; label: string }> = {
-  CACTUS10: { discount: 0.10, label: '10% off your order' },
-  PRICKLY5: { discount: 0.05, label: '5% off your order'  },
-  WELCOME20: { discount: 0.20, label: '20% welcome discount' },
-};
+// Note: the old promo-code box was removed. Its discounts were only shown in
+// the browser and never applied by the server, so customers would have been
+// charged more than this page showed. Add promo codes on the server first if needed.
 
 export function MyCartPage() {
   const router                           = useRouter();
   const { items, totalItems, subtotal, removeFromCart, updateQty, clearCart } = useCart();
   const { showToast }                    = useToast();
+  const config                           = useStoreConfig();
 
-  const [promoInput,    setPromoInput]   = useState('');
-  const [appliedPromo,  setAppliedPromo] = useState<{ code: string; discount: number; label: string } | null>(null);
-  const [promoError,    setPromoError]   = useState('');
-
-  // ── Calculations ───────────────────────────────────────────
-  const discountAmt  = appliedPromo ? subtotal * appliedPromo.discount : 0;
-  const discounted   = subtotal - discountAmt;
-  const shipping     = discounted >= SHIPPING_THRESHOLD ? 0 : SHIPPING_COST;
-  const tax          = discounted * TAX_RATE;
-  const total        = discounted + shipping + tax;
-
-  // ── Handlers ───────────────────────────────────────────────
-  const handleApplyPromo = () => {
-    const code = promoInput.trim().toUpperCase();
-    if (!code) return;
-    const found = PROMO_CODES[code];
-    if (found) {
-      setAppliedPromo({ code, ...found });
-      setPromoError('');
-      setPromoInput('');
-      showToast(`Promo applied: ${found.label} 🎉`);
-    } else {
-      setPromoError('Invalid promo code. Try CACTUS10, PRICKLY5, or WELCOME20.');
-    }
-  };
-
-  const handleRemovePromo = () => {
-    setAppliedPromo(null);
-    showToast('Promo code removed.');
-  };
+  // ── Calculations (estimate; the server calculates the final amount) ──
+  const { shipping, tax, total } = estimateTotals(subtotal, config);
+  const freeFrom = config.shippingFreeFrom;
 
   // ── Empty cart ─────────────────────────────────────────────
   if (items.length === 0) {
@@ -95,26 +63,26 @@ export function MyCartPage() {
         <div className="lg:col-span-2 flex flex-col gap-3">
 
           {/* Free shipping progress */}
-          {subtotal < SHIPPING_THRESHOLD && (
+          {subtotal < freeFrom && (
             <div className="bg-amber-50 dark:bg-amber-950 border border-amber-100 dark:border-amber-900 rounded-xl px-4 py-3">
               <div className="flex items-center justify-between text-sm mb-1.5">
                 <span className="text-amber-800 dark:text-amber-300 font-medium">
-                  Add ${(SHIPPING_THRESHOLD - subtotal).toFixed(2)} more for free shipping!
+                  Add {formatPrice(freeFrom - subtotal)} more for free shipping!
                 </span>
                 <span className="text-amber-600 dark:text-amber-400 text-xs">
-                  ${subtotal.toFixed(2)} / ${SHIPPING_THRESHOLD}
+                  {formatPrice(subtotal)} / {formatPrice(freeFrom)}
                 </span>
               </div>
               <div className="h-1.5 bg-amber-200 dark:bg-amber-800 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-amber-500 rounded-full transition-all duration-500"
-                  style={{ width: `${Math.min((subtotal / SHIPPING_THRESHOLD) * 100, 100)}%` }}
+                  style={{ width: `${Math.min((subtotal / freeFrom) * 100, 100)}%` }}
                 />
               </div>
             </div>
           )}
 
-          {subtotal >= SHIPPING_THRESHOLD && (
+          {subtotal >= freeFrom && (
             <div className="bg-cactus-50 dark:bg-cactus-950 border border-cactus-100 dark:border-cactus-900 rounded-xl px-4 py-3 text-sm text-cactus-700 dark:text-cactus-300 font-medium flex items-center gap-2">
               🚚 You've unlocked free shipping!
             </div>
@@ -178,10 +146,10 @@ export function MyCartPage() {
 
                     {/* Line total */}
                     <p className="font-semibold text-gray-900 dark:text-white">
-                      ${(item.price * item.quantity).toFixed(2)}
+                      {formatPrice(item.price * item.quantity)}
                       {item.quantity > 1 && (
                         <span className="ml-1 text-xs font-normal text-gray-400">
-                          (${item.price.toFixed(2)} ea)
+                          ({formatPrice(item.price)} each)
                         </span>
                       )}
                     </p>
@@ -203,67 +171,25 @@ export function MyCartPage() {
         {/* ── Right: order summary ─────────────────────────── */}
         <div className="flex flex-col gap-4">
 
-          {/* Promo code */}
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4">
-            <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Promo Code</p>
-
-            {appliedPromo ? (
-              <div className="flex items-center justify-between bg-cactus-50 dark:bg-cactus-950 border border-cactus-200 dark:border-cactus-800 rounded-lg px-3 py-2">
-                <div>
-                  <p className="text-sm font-semibold text-cactus-700 dark:text-cactus-300">{appliedPromo.code}</p>
-                  <p className="text-[11px] text-cactus-600 dark:text-cactus-400">{appliedPromo.label}</p>
-                </div>
-                <button onClick={handleRemovePromo} className="text-gray-400 hover:text-red-400 transition-colors text-xs">
-                  Remove
-                </button>
-              </div>
-            ) : (
-              <>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Enter code"
-                    value={promoInput}
-                    onChange={(e) => { setPromoInput(e.target.value); setPromoError(''); }}
-                    onKeyDown={(e) => e.key === 'Enter' && handleApplyPromo()}
-                    className="flex-1 px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-cactus-500"
-                  />
-                  <button
-                    onClick={handleApplyPromo}
-                    className="px-3 py-2 text-sm font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                  >
-                    Apply
-                  </button>
-                </div>
-                {promoError && <p className="text-xs text-red-500 mt-1.5">{promoError}</p>}
-              </>
-            )}
-          </div>
-
           {/* Price breakdown */}
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4 flex flex-col gap-3">
             <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">Order Summary</p>
 
             <div className="flex flex-col gap-2 text-sm">
-              <Row label="Subtotal" value={`$${subtotal.toFixed(2)}`} />
-              {appliedPromo && (
-                <Row
-                  label={`Discount (${Math.round(appliedPromo.discount * 100)}%)`}
-                  value={`−$${discountAmt.toFixed(2)}`}
-                  valueClass="text-cactus-600 dark:text-cactus-400"
-                />
-              )}
+              <Row label="Subtotal" value={formatPrice(subtotal)} />
               <Row
                 label="Shipping"
-                value={shipping === 0 ? 'Free 🚚' : `$${shipping.toFixed(2)}`}
+                value={shipping === 0 ? 'Free 🚚' : formatPrice(shipping)}
                 valueClass={shipping === 0 ? 'text-cactus-600 dark:text-cactus-400' : ''}
               />
-              <Row label={`Tax (${TAX_RATE * 100}%)`} value={`$${tax.toFixed(2)}`} />
+              {config.taxRate > 0 && (
+                <Row label={`Tax (${Math.round(config.taxRate * 1000) / 10}%)`} value={formatPrice(tax)} />
+              )}
             </div>
 
             <div className="border-t border-gray-100 dark:border-gray-800 pt-3 flex items-center justify-between">
               <span className="font-bold text-gray-900 dark:text-white">Total</span>
-              <span className="font-bold text-xl text-gray-900 dark:text-white">${total.toFixed(2)}</span>
+              <span className="font-bold text-xl text-gray-900 dark:text-white">{formatPrice(total)}</span>
             </div>
 
             <button

@@ -1,8 +1,11 @@
 'use client';
 
 // src/views/OrderConfirmationPage.tsx
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { formatPrice } from '@/utils/money';
+import { payExistingOrder } from '@/utils/razorpay';
+import { useToast } from '@/context/ToastContext';
 
 interface OrderState {
   orderNumber: string;
@@ -55,42 +58,61 @@ function Confetti() {
 }
 
 const METHOD_LABELS: Record<string, string> = {
+  razorpay:  'Razorpay (UPI / card / netbanking)',
+  googlepay: 'Google Pay (manual UPI)',
   card:      'Credit / Debit Card',
   paypal:    'PayPal',
   applepay:  'Apple Pay',
-  googlepay: 'Google Pay',
 };
 
 export function OrderConfirmationPage() {
   const router       = useRouter();
   const searchParams = useSearchParams();
   const orderId      = Number(searchParams?.get('id'));
+  const { showToast } = useToast();
 
   // The order is loaded from the server (GET /api/orders/:id) instead of being
   // passed in memory, so this page still works after a refresh.
   const [order,   setOrder]   = useState<OrderState | null>(null);
   const [loading, setLoading] = useState(true);
+  const [paying,  setPaying]  = useState(false);
 
-  useEffect(() => {
+  const loadOrder = useCallback(async () => {
     if (!Number.isInteger(orderId) || orderId < 1) { setLoading(false); return; }
-    fetch(`/api/orders/${orderId}`, { credentials: 'include' })
-      .then(res => (res.ok ? res.json() : null))
-      .then(data => {
-        if (!data) return;
-        setOrder({
-          orderNumber:   data.orderNumber,
-          paymentStatus: data.paymentStatus,
-          total:         data.total,
-          method:        data.paymentMethod,
-          address:       data.address,
-          items: (data.items ?? []).map((i: { cactusId: number; name: string; unitPrice: number; quantity: number; thumbnailUrl: string | null }) => ({
-            id: i.cactusId, name: i.name, price: i.unitPrice, quantity: i.quantity, thumbnailUrl: i.thumbnailUrl,
-          })),
-        });
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    try {
+      const res  = await fetch(`/api/orders/${orderId}`, { credentials: 'include' });
+      const data = res.ok ? await res.json() : null;
+      if (!data) return;
+      setOrder({
+        orderNumber:   data.orderNumber,
+        paymentStatus: data.paymentStatus,
+        total:         data.total,
+        method:        data.paymentMethod,
+        address:       data.address,
+        items: (data.items ?? []).map((i: { cactusId: number; name: string; unitPrice: number; quantity: number; thumbnailUrl: string | null }) => ({
+          id: i.cactusId, name: i.name, price: i.unitPrice, quantity: i.quantity, thumbnailUrl: i.thumbnailUrl,
+        })),
+      });
+    } catch { /* shows "No order found" */ }
+    finally { setLoading(false); }
   }, [orderId]);
+
+  useEffect(() => { loadOrder(); }, [loadOrder]);
+
+  // Customer closed the Razorpay window earlier: let them finish paying
+  const handlePayNow = async () => {
+    setPaying(true);
+    try {
+      const outcome = await payExistingOrder(orderId);
+      if (outcome === 'paid') showToast('Payment successful! Thank you 🌵');
+      await loadOrder();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Payment failed', 'error');
+      await loadOrder();
+    } finally {
+      setPaying(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -115,27 +137,48 @@ export function OrderConfirmationPage() {
   }
 
   const estimatedDelivery = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000)
-    .toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    .toLocaleDateString('en-IN', { weekday: 'long', month: 'long', day: 'numeric' });
+  const awaitingPayment = order.paymentStatus === 'awaiting_payment';
+  const isPaid          = order.paymentStatus === 'paid';
 
   return (
     <>
-      <Confetti />
+      {isPaid && <Confetti />}
 
       <div className="max-w-2xl mx-auto">
 
-        {/* Success hero */}
+        {/* Hero */}
         <div className="text-center mb-8">
           <div className="w-20 h-20 bg-cactus-100 dark:bg-cactus-900 rounded-full flex items-center justify-center text-4xl mx-auto mb-4 shadow-inner">
-            🌵
+            {awaitingPayment ? '💳' : '🌵'}
           </div>
           <h1 className="font-display text-4xl text-gray-900 dark:text-white mb-2">
-            Order Confirmed!
+            {awaitingPayment ? 'Complete Your Payment' : isPaid ? 'Order Confirmed!' : 'Order Received'}
           </h1>
           <p className="text-gray-500 dark:text-gray-400 leading-relaxed max-w-sm mx-auto">
-            Thank you, <strong className="text-gray-700 dark:text-gray-200">{order.address.firstName}</strong>!
-            Your cacti are being carefully packed and will be on their way soon.
+            {awaitingPayment ? (
+              <>Your order is saved, <strong className="text-gray-700 dark:text-gray-200">{order.address.firstName}</strong>, but it
+                hasn&apos;t been paid yet. It ships once payment is complete.</>
+            ) : (
+              <>Thank you, <strong className="text-gray-700 dark:text-gray-200">{order.address.firstName}</strong>!
+                Your cacti are being carefully packed and will be on their way soon.</>
+            )}
           </p>
         </div>
+
+        {awaitingPayment && (
+          <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-xl px-5 py-4 mb-5 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+            <p className="text-sm text-amber-800 dark:text-amber-300">
+              ⏳ <strong>Payment not completed.</strong> Pay securely with UPI, card, netbanking or wallet.
+            </p>
+            <button onClick={handlePayNow} disabled={paying}
+              className="px-5 py-2.5 bg-cactus-600 hover:bg-cactus-700 disabled:opacity-60 text-white rounded-lg font-semibold text-sm whitespace-nowrap flex items-center gap-2 justify-center">
+              {paying
+                ? <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Opening…</>
+                : `Pay ${formatPrice(order.total)} now`}
+            </button>
+          </div>
+        )}
 
         {order.paymentStatus === 'pending_verification' && (
           <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-xl px-5 py-4 mb-5 text-sm text-amber-800 dark:text-amber-300">
@@ -151,7 +194,7 @@ export function OrderConfirmationPage() {
             <p className="font-display text-2xl text-cactus-700 dark:text-cactus-300">{order.orderNumber}</p>
           </div>
           <div className="text-right">
-            <p className="text-xs text-gray-400 dark:text-gray-500 mb-0.5">Confirmation sent to</p>
+            <p className="text-xs text-gray-400 dark:text-gray-500 mb-0.5">Contact email</p>
             <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{order.address.email}</p>
           </div>
         </div>
@@ -161,7 +204,7 @@ export function OrderConfirmationPage() {
           <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">What happens next?</p>
           <div className="flex flex-col gap-4">
             {[
-              { icon: '📧', title: 'Confirmation email',   desc: `A receipt has been sent to ${order.address.email}` },
+              { icon: '📧', title: 'Order updates',        desc: `We'll contact you at ${order.address.email} about this order.` },
               { icon: '📦', title: 'Packing & dispatch',   desc: 'Your order is being prepared with care — typically 1–2 business days.' },
               { icon: '🚚', title: 'Estimated delivery',   desc: `Expected by ${estimatedDelivery}` },
               { icon: '🌵', title: 'Unbox & enjoy!',       desc: 'Follow the care guide included in your box for the best results.' },
@@ -199,7 +242,7 @@ export function OrderConfirmationPage() {
                   <p className="text-xs text-gray-400">Qty: {item.quantity}</p>
                 </div>
                 <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">
-                  ${(item.price * item.quantity).toFixed(2)}
+                  {formatPrice((item.price * item.quantity))}
                 </p>
               </div>
             ))}
@@ -208,9 +251,9 @@ export function OrderConfirmationPage() {
           {/* Total row */}
           <div className="border-t border-gray-100 dark:border-gray-800 pt-3 mt-1 flex items-center justify-between">
             <span className="text-sm font-bold text-gray-900 dark:text-white">
-              {order.paymentStatus === 'pending_verification' ? 'Total Due' : 'Total Charged'}
+              {isPaid ? 'Total Paid' : 'Total Due'}
             </span>
-            <span className="font-bold text-lg text-gray-900 dark:text-white">${order.total.toFixed(2)}</span>
+            <span className="font-bold text-lg text-gray-900 dark:text-white">{formatPrice(order.total)}</span>
           </div>
         </div>
 
@@ -228,7 +271,7 @@ export function OrderConfirmationPage() {
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">💳 Payment</p>
             <p className="text-sm text-gray-700 dark:text-gray-300">{METHOD_LABELS[order.method] ?? order.method}</p>
             <p className="text-xs text-gray-400 mt-1">
-              {order.paymentStatus === 'pending_verification' ? 'Awaiting verification' : 'Charged successfully'}
+              {({ paid: 'Paid ✓', awaiting_payment: 'Not paid yet', pending_verification: 'Awaiting verification', rejected: 'Payment rejected' } as Record<string, string>)[order.paymentStatus] ?? order.paymentStatus}
             </p>
           </div>
         </div>
@@ -242,10 +285,10 @@ export function OrderConfirmationPage() {
             Continue Shopping
           </button>
           <button
-            onClick={() => router.push('/my-bids')}
+            onClick={() => router.push('/profile?tab=orders')}
             className="px-8 py-3 border-2 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 rounded-xl font-semibold hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
           >
-            View My Bids
+            View My Orders
           </button>
         </div>
 

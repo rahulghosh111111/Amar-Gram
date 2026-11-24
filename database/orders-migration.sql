@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS orders (
     tax              NUMERIC(10,2)   NOT NULL DEFAULT 0,
     discount_amount  NUMERIC(10,2)   NOT NULL DEFAULT 0,
     total            NUMERIC(10,2)   NOT NULL,
-    payment_method   VARCHAR(30)     NOT NULL,          -- card | paypal | applepay | googlepay
+    payment_method   VARCHAR(30)     NOT NULL,          -- razorpay | googlepay (manual UPI). See razorpay-migration.sql
     promo_code       VARCHAR(50),
 
     -- Delivery address (snapshot at order time)

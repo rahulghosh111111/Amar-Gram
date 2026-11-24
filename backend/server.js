@@ -14,6 +14,7 @@ import { fileURLToPath } from 'url';
 import bcrypt            from 'bcryptjs';
 import jwt               from 'jsonwebtoken';
 import dotenv            from 'dotenv';
+import crypto            from 'crypto';
 import { put, del }      from '@vercel/blob';
 import { notifyPaymentDecision, notificationStatus } from './notify.js';
 
@@ -34,17 +35,36 @@ if (!JWT_SECRET) {
   process.exit(1);
 }
 
-// ── Order pricing rules (keep in sync with the checkout page display) ──
-const SHIPPING_THRESHOLD_CENTS = 7500;   // free shipping from $75
-const SHIPPING_COST_CENTS      = 999;    // otherwise $9.99
-const TAX_RATE                 = 0.08;   // 8%
-const PAYMENT_METHODS          = ['card', 'paypal', 'applepay', 'googlepay'];
+// ── Store pricing rules. All money is Indian rupees (INR). ──
+// The website and app read these from GET /api/config, so this is the only
+// place they are defined. Override them in .env without touching code.
+function numEnv(key, fallback) {
+  const v = parseFloat(process.env[key] ?? '');
+  return Number.isFinite(v) && v >= 0 ? v : fallback;
+}
+const CURRENCY                 = 'INR';
+const SHIPPING_FREE_FROM       = numEnv('SHIPPING_FREE_FROM', 999);  // free shipping at/above this subtotal (₹)
+const SHIPPING_FEE             = numEnv('SHIPPING_FEE', 99);         // otherwise this fee (₹)
+const TAX_RATE                 = numEnv('TAX_RATE', 0);              // e.g. 0.05 = 5%. Ask your accountant.
+const SHIPPING_THRESHOLD_CENTS = Math.round(SHIPPING_FREE_FROM * 100); // "cents" = paise
+const SHIPPING_COST_CENTS      = Math.round(SHIPPING_FEE * 100);
+// 'razorpay'  = paid online through Razorpay (UPI, cards, netbanking, wallets)
+// 'googlepay' = manual UPI transfer; the customer enters the UTR and an admin verifies it
+const PAYMENT_METHODS          = ['razorpay', 'googlepay'];
 const EMAIL_RE                 = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// ── Razorpay (https://razorpay.com/docs/api) ──
+const RAZORPAY_KEY_ID          = (process.env.RAZORPAY_KEY_ID ?? '').trim();
+const RAZORPAY_KEY_SECRET      = (process.env.RAZORPAY_KEY_SECRET ?? '').trim();
+const RAZORPAY_WEBHOOK_SECRET  = (process.env.RAZORPAY_WEBHOOK_SECRET ?? '').trim();
+const RAZORPAY_API_BASE        = (process.env.RAZORPAY_API_BASE || 'https://api.razorpay.com').replace(/\/$/, '');
+const razorpayEnabled          = () => Boolean(RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET);
 
 // ── Small shared helpers ──
 const httpError         = (status, message) => Object.assign(new Error(message), { status });
 const formatOrderNumber = id => `CM-${String(id).padStart(6, '0')}`;
 const centsToNumber     = c => Math.round(c) / 100;
+const toMoney           = c => (c / 100).toFixed(2);   // paise → "123.45" for NUMERIC columns
 
 // ════════════════════════════════════════════════════════════
 //  MIDDLEWARE
@@ -58,7 +78,9 @@ app.use(cors({
   ].filter(Boolean),
   credentials: true,
 }));
-app.use(express.json());
+// Keep the raw request bytes as well: Razorpay webhook signatures are computed
+// over the exact body Razorpay sent, not over re-serialised JSON.
+app.use(express.json({ verify: (req, _res, buf) => { req.rawBody = buf; } }));
 app.use(cookieParser());
 app.use(express.static(PUBLIC_DIR));
 
@@ -921,6 +943,101 @@ app.delete('/api/cart', authenticate, async (req, res) => {
 });
 
 // ════════════════════════════════════════════════════════════
+//  RAZORPAY HELPERS
+//  Flow: server creates a Razorpay order for the server-calculated total →
+//  the browser opens Razorpay Checkout → Razorpay returns a signed payment →
+//  the server checks the signature (and/or the webhook) → order marked paid.
+// ════════════════════════════════════════════════════════════
+async function razorpayRequest(method, pathname, body) {
+  let res;
+  try {
+    res = await fetch(`${RAZORPAY_API_BASE}${pathname}`, {
+      method,
+      headers: {
+        Authorization:  'Basic ' + Buffer.from(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`).toString('base64'),
+        'Content-Type': 'application/json',
+      },
+      body:   body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (err) {
+    console.error(`💳 Razorpay ${method} ${pathname} failed:`, err.message);
+    throw httpError(502, 'Could not reach the payment provider. Please try again.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    console.error(`💳 Razorpay ${method} ${pathname} → ${res.status}:`, data?.error?.description ?? data);
+    throw httpError(502, 'The payment provider rejected the request. Please try again.');
+  }
+  return data;
+}
+
+/** Everything the browser needs to open Razorpay Checkout for an order row. */
+function checkoutParams(order) {
+  return {
+    keyId:           RAZORPAY_KEY_ID,                       // public key, safe to share
+    razorpayOrderId: order.razorpay_order_id,
+    amount:          Math.round(parseFloat(order.total) * 100), // paise
+    currency:        CURRENCY,
+    name:            'CactusMart',
+    description:     `Order ${formatOrderNumber(order.id)}`,
+    prefill: {
+      name:    `${order.first_name} ${order.last_name}`.trim(),
+      email:   order.email,
+      contact: order.phone ?? '',
+    },
+  };
+}
+
+/** Make sure the order has a Razorpay order id (creating one if needed). */
+async function ensureRazorpayOrder(db, order) {
+  if (!order.razorpay_order_id) {
+    const rzp = await razorpayRequest('POST', '/v1/orders', {
+      amount:   Math.round(parseFloat(order.total) * 100),
+      currency: CURRENCY,
+      receipt:  formatOrderNumber(order.id),
+      notes:    { orderId: String(order.id) },
+    });
+    await db.query('UPDATE orders SET razorpay_order_id=$2 WHERE id=$1', [order.id, rzp.id]);
+    order.razorpay_order_id = rzp.id;
+  }
+  return checkoutParams(order);
+}
+
+const hmacHex = (secret, data) => crypto.createHmac('sha256', secret).update(data).digest('hex');
+function safeEqual(a, b) {
+  const A = Buffer.from(String(a ?? ''));
+  const B = Buffer.from(String(b ?? ''));
+  return A.length === B.length && crypto.timingSafeEqual(A, B);
+}
+
+/** Mark an order paid exactly once. Returns the order id if it changed. */
+async function markOrderPaid(db, razorpayOrderId, paymentId, source) {
+  const { rows } = await db.query(
+    `UPDATE orders SET payment_status='paid', status='confirmed', razorpay_payment_id=$2
+     WHERE razorpay_order_id=$1 AND payment_status='awaiting_payment'
+     RETURNING id`,
+    [razorpayOrderId, paymentId],
+  );
+  if (rows.length) console.log(`💳 Order ${formatOrderNumber(rows[0].id)} PAID via Razorpay (${source}) — ${paymentId}`);
+  return rows[0]?.id ?? null;
+}
+
+// ════════════════════════════════════════════════════════════
+//  STORE CONFIG  (public) — currency, shipping and tax for display
+// ════════════════════════════════════════════════════════════
+app.get('/api/config', (req, res) => {
+  res.json({
+    currency:         CURRENCY,
+    shippingFreeFrom: SHIPPING_FREE_FROM,
+    shippingFee:      SHIPPING_FEE,
+    taxRate:          TAX_RATE,
+    onlinePayments:   razorpayEnabled(),
+    razorpayKeyId:    razorpayEnabled() ? RAZORPAY_KEY_ID : null,
+  });
+});
+
+// ════════════════════════════════════════════════════════════
 //  ORDERS — CREATE  (protected)
 // ════════════════════════════════════════════════════════════
 // Prices, shipping and tax are ALWAYS computed here from the database.
@@ -959,10 +1076,14 @@ app.post('/api/orders', authenticate, async (req, res) => {
   const txId = typeof transactionId === 'string' ? transactionId.trim().slice(0, 100) : '';
   if (paymentMethod === 'googlepay' && !txId)
     return res.status(400).json({ error: 'Google Pay orders need the UPI transaction ID (UTR)' });
+  if (paymentMethod === 'razorpay' && !razorpayEnabled())
+    return res.status(503).json({ error: 'Online payments are not set up yet. Please try again later.' });
 
-  const needsVerification = paymentMethod === 'googlepay';
-  const orderStatus       = needsVerification ? 'pending' : 'confirmed';
-  const paymentStatus     = needsVerification ? 'pending_verification' : 'paid';
+  // Every order starts unpaid. Razorpay orders become 'paid' only after the
+  // payment signature is verified (or Razorpay's webhook confirms it); manual
+  // Google Pay orders become 'paid' only when an admin approves them.
+  const orderStatus   = 'pending';
+  const paymentStatus = paymentMethod === 'razorpay' ? 'awaiting_payment' : 'pending_verification';
 
   const client = await pool.connect();
   try {
@@ -976,13 +1097,12 @@ app.post('/api/orders', authenticate, async (req, res) => {
     if (priced.length !== ids.length)
       throw httpError(400, 'One or more items in your cart no longer exist');
 
-    // Work in whole cents to avoid floating-point rounding errors
+    // Work in whole paise to avoid floating-point rounding errors
     const priceCents    = new Map(priced.map(r => [r.id, Math.round(parseFloat(r.base_price) * 100)]));
     const subtotalCents = ids.reduce((sum, id) => sum + priceCents.get(id) * qtyById.get(id), 0);
     const shippingCents = subtotalCents >= SHIPPING_THRESHOLD_CENTS ? 0 : SHIPPING_COST_CENTS;
     const taxCents      = Math.round(subtotalCents * TAX_RATE);
     const totalCents    = subtotalCents + shippingCents + taxCents;
-    const dollars       = c => (c / 100).toFixed(2);
 
     const { rows } = await client.query(
       `INSERT INTO orders
@@ -994,12 +1114,12 @@ app.post('/api/orders', authenticate, async (req, res) => {
        RETURNING id`,
       [
         req.userId, orderStatus, paymentStatus, txId || null,
-        dollars(subtotalCents), dollars(shippingCents), dollars(taxCents), dollars(totalCents), paymentMethod,
+        toMoney(subtotalCents), toMoney(shippingCents), toMoney(taxCents), toMoney(totalCents), paymentMethod,
         String(address.firstName).trim(), String(address.lastName).trim(),
         String(address.email).trim().toLowerCase(), String(address.phone ?? '').trim() || null,
         String(address.line1).trim(), String(address.line2 ?? '').trim() || null,
         String(address.city).trim(), String(address.state).trim(), String(address.zip).trim(),
-        String(address.country ?? 'US').trim().slice(0, 10) || 'US',
+        String(address.country ?? 'IN').trim().slice(0, 10) || 'IN',
       ],
     );
 
@@ -1007,17 +1127,26 @@ app.post('/api/orders', authenticate, async (req, res) => {
     for (const id of ids) {
       await client.query(
         'INSERT INTO order_items (order_id, cactus_id, quantity, unit_price) VALUES ($1,$2,$3,$4)',
-        [orderId, id, qtyById.get(id), dollars(priceCents.get(id))],
+        [orderId, id, qtyById.get(id), toMoney(priceCents.get(id))],
       );
+    }
+
+    // Ask Razorpay to open a payment order for the amount WE calculated.
+    // If Razorpay is unreachable, the whole order is rolled back.
+    let razorpay = null;
+    if (paymentMethod === 'razorpay') {
+      const { rows: [order] } = await client.query('SELECT * FROM orders WHERE id=$1', [orderId]);
+      razorpay = await ensureRazorpayOrder(client, order);
     }
 
     await client.query('COMMIT');
     const orderNumber = formatOrderNumber(orderId);
-    console.log(`🎉 Order ${orderNumber} saved — ${ids.length} items — total $${dollars(totalCents)}`);
+    console.log(`🎉 Order ${orderNumber} saved — ${ids.length} items — total ₹${toMoney(totalCents)} — ${paymentStatus}`);
     res.status(201).json({
       id: orderId, orderNumber, status: orderStatus, paymentStatus,
       subtotal: centsToNumber(subtotalCents), shipping: centsToNumber(shippingCents),
       tax: centsToNumber(taxCents), total: centsToNumber(totalCents),
+      razorpay,
     });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1056,6 +1185,7 @@ app.get('/api/orders/:id', authenticate, async (req, res) => {
       paymentStatus: o.payment_status,
       paymentMethod: o.payment_method,
       transactionId: o.transaction_id,
+      razorpayPaymentId: o.razorpay_payment_id ?? null,
       rejectionNote: o.rejection_note,
       subtotal: parseFloat(o.subtotal), shipping: parseFloat(o.shipping),
       tax:      parseFloat(o.tax),      total:    parseFloat(o.total),
@@ -1105,6 +1235,82 @@ app.get('/api/orders', authenticate, async (req, res) => {
     })));
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  PAYMENTS — RAZORPAY
+// ════════════════════════════════════════════════════════════
+
+// (Re)open payment for an unpaid order, e.g. after the customer closed the
+// Razorpay window. Returns the same Razorpay order, so no duplicate is made.
+app.post('/api/orders/:id/pay', authenticate, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid order id' });
+  try {
+    const { rows: [order] } = await pool.query('SELECT * FROM orders WHERE id=$1', [id]);
+    if (!order || order.user_id !== req.userId) return res.status(404).json({ error: 'Order not found' });
+    if (order.payment_method !== 'razorpay')   return res.status(400).json({ error: 'This order is not paid through Razorpay' });
+    if (order.payment_status === 'paid')       return res.status(409).json({ error: 'This order is already paid' });
+    if (order.payment_status !== 'awaiting_payment')
+      return res.status(409).json({ error: `This order can't be paid (${order.payment_status})` });
+    if (!razorpayEnabled()) return res.status(503).json({ error: 'Online payments are not set up yet.' });
+    res.json({ orderId: order.id, razorpay: await ensureRazorpayOrder(pool, order) });
+  } catch (err) {
+    res.status(err.status ?? 500).json({ error: err.message });
+  }
+});
+
+// Called by the browser right after Razorpay Checkout succeeds.
+// The signature proves the payment came from Razorpay for THIS Razorpay order.
+app.post('/api/payments/razorpay/verify', authenticate, async (req, res) => {
+  const { orderId, razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body ?? {};
+  if (!Number.isInteger(Number(orderId)) || !razorpayOrderId || !razorpayPaymentId || !razorpaySignature)
+    return res.status(400).json({ error: 'orderId, razorpayOrderId, razorpayPaymentId and razorpaySignature are required' });
+  if (!razorpayEnabled()) return res.status(503).json({ error: 'Online payments are not set up yet.' });
+  try {
+    const { rows: [order] } = await pool.query('SELECT * FROM orders WHERE id=$1', [Number(orderId)]);
+    if (!order || order.user_id !== req.userId) return res.status(404).json({ error: 'Order not found' });
+    if (order.razorpay_order_id !== razorpayOrderId)
+      return res.status(400).json({ error: 'Payment does not belong to this order' });
+
+    const expected = hmacHex(RAZORPAY_KEY_SECRET, `${razorpayOrderId}|${razorpayPaymentId}`);
+    if (!safeEqual(expected, razorpaySignature)) {
+      console.warn(`⛔ Bad Razorpay signature for order ${formatOrderNumber(order.id)}`);
+      return res.status(400).json({ error: 'Payment verification failed' });
+    }
+
+    await markOrderPaid(pool, razorpayOrderId, razorpayPaymentId, 'checkout');
+    res.json({ paid: true, orderId: order.id, orderNumber: formatOrderNumber(order.id) });
+  } catch (err) {
+    res.status(err.status ?? 500).json({ error: err.message });
+  }
+});
+
+// Razorpay → server notification (set it up in Dashboard → Webhooks).
+// A safety net: marks the order paid even if the customer's browser closed
+// before /verify was called. Events: payment.captured, order.paid.
+app.post('/api/payments/razorpay/webhook', async (req, res) => {
+  if (!RAZORPAY_WEBHOOK_SECRET) return res.status(503).json({ error: 'Webhook secret not configured' });
+  const signature = req.get('x-razorpay-signature');
+  if (!req.rawBody || !signature || !safeEqual(hmacHex(RAZORPAY_WEBHOOK_SECRET, req.rawBody), signature)) {
+    console.warn('⛔ Rejected Razorpay webhook with an invalid signature');
+    return res.status(400).json({ error: 'Invalid signature' });
+  }
+  try {
+    const { event, payload } = req.body ?? {};
+    const payment = payload?.payment?.entity;
+    if (event === 'payment.captured' && payment?.order_id) {
+      await markOrderPaid(pool, payment.order_id, payment.id, 'webhook');
+    } else if (event === 'order.paid' && payload?.order?.entity?.id) {
+      await markOrderPaid(pool, payload.order.entity.id, payment?.id ?? null, 'webhook');
+    } else if (event === 'payment.failed') {
+      console.warn(`💳 Razorpay payment failed for ${payment?.order_id}: ${payment?.error_description ?? 'unknown reason'}`);
+    }
+    res.json({ ok: true }); // 2xx tells Razorpay not to retry
+  } catch (err) {
+    console.error('Razorpay webhook error:', err.message);
+    res.status(500).json({ error: 'Webhook processing failed' }); // Razorpay will retry
   }
 });
 
@@ -1205,5 +1411,7 @@ app.listen(PORT, () => {
   console.log(`☁️  Vercel Blob     →  ${process.env.BLOB_READ_WRITE_TOKEN ? 'ENABLED ✅' : 'NOT SET — using local fallback ⚠️'}`);
   console.log(`🔑 JWT secret set  →  ${process.env.JWT_SECRET ? 'YES ✅' : 'default dev secret (never use in production!)'}`);
   console.log(`📧 Notifications   →  email ${notificationStatus().email ? 'ON' : 'off'}, SMS ${notificationStatus().sms ? 'ON' : 'off'}`);
+  console.log(`💳 Razorpay        →  ${razorpayEnabled() ? `ON (${RAZORPAY_KEY_ID.startsWith('rzp_live_') ? 'LIVE keys' : 'test keys'})` : 'NOT SET — online payments disabled ⚠️'}${razorpayEnabled() && !RAZORPAY_WEBHOOK_SECRET ? ', webhook secret missing' : ''}`);
+  console.log(`🧾 Pricing         →  free shipping from ₹${SHIPPING_FREE_FROM}, else ₹${SHIPPING_FEE}; tax ${TAX_RATE * 100}%`);
   console.log(`🔍 Ping test       →  http://localhost:${PORT}/api/ping`);
 });

@@ -1,7 +1,8 @@
 # CactusMart 🌵
 
-Full-stack cactus marketplace: catalog, cart, checkout (including Google Pay / UPI
-payments that an admin verifies by hand), live auctions, and an admin dashboard.
+Full-stack cactus marketplace selling in Indian rupees (₹): catalog, cart, checkout with
+**Razorpay** online payments (UPI / Google Pay, cards, netbanking, wallets), live auctions,
+and an admin dashboard.
 
 > New owner? Start with **[HANDOVER.md](HANDOVER.md)**. It lists the steps to bring the
 > project, its secrets and its accounts under your control.
@@ -14,6 +15,7 @@ payments that an admin verifies by hand), live auctions, and an admin dashboard.
 | Backend   | **Node.js 20+ · Express 4** (ES modules) |
 | Database  | **PostgreSQL** 14+ (UTF-8) |
 | Auth      | bcryptjs password hashes + JWT in an httpOnly cookie |
+| Payments  | **Razorpay** Orders API + Checkout (server-verified signatures and webhook) |
 | Images    | Vercel Blob (optional; falls back to local disk) |
 | Email/SMS | Nodemailer (SMTP) / Twilio REST API (both optional) |
 
@@ -60,10 +62,17 @@ Prerequisites: **Node.js 20.9+** and **PostgreSQL 14+** with `psql` on your PATH
 psql -U postgres -c "CREATE DATABASE cactusmart ENCODING 'UTF8' TEMPLATE template0;"
 ```
 ```powershell
-"cactusmart-db","cart-migration","orders-migration","rating-migration","auth-migration","payment-migration" | ForEach-Object { psql -U postgres -d cactusmart -f "database/$_.sql" }
+"cactusmart-db","cart-migration","orders-migration","rating-migration","auth-migration","payment-migration","razorpay-migration" | ForEach-Object { psql -U postgres -d cactusmart -f "database/$_.sql" }
 ```
 
-**2. Backend** (terminal 1). Copy the template, then set at least `POSTGRES_URL` and `JWT_SECRET`:
+Already have a database from before? Run only the new migration:
+
+```powershell
+psql -U postgres -d cactusmart -f database/razorpay-migration.sql
+```
+
+**2. Backend** (terminal 1). Copy the template, then set at least `POSTGRES_URL` and `JWT_SECRET`
+(plus the Razorpay keys to take payments; see [Payments with Razorpay](#payments-with-razorpay)):
 
 ```powershell
 Copy-Item backend/.env.example backend/.env
@@ -105,6 +114,9 @@ Backend (`backend/.env`). See `backend/.env.example` for details.
 | `JWT_SECRET` | yes in production | Signs login tokens. The server won't start in production without it |
 | `PORT`, `NODE_ENV` | no | Default `3000`, `development` |
 | `FRONTEND_URL` | no | Extra CORS origin, only for direct (non-proxied) calls |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | to take payments | Razorpay API keys. Without them checkout shows "payments not set up" |
+| `RAZORPAY_WEBHOOK_SECRET` | yes in production | Verifies Razorpay webhook calls |
+| `SHIPPING_FREE_FROM`, `SHIPPING_FEE`, `TAX_RATE` | no | Pricing rules in ₹. Defaults: free from ₹999, else ₹99, tax 0 |
 | `BLOB_READ_WRITE_TOKEN` | no | Store uploaded images in Vercel Blob instead of local disk |
 | `SMTP_HOST/PORT/USER/PASS`, `EMAIL_FROM` | no | Payment-decision emails |
 | `TWILIO_ACCOUNT_SID/AUTH_TOKEN/FROM_NUMBER` | no | Payment-decision SMS |
@@ -115,13 +127,48 @@ Frontend (`frontend/.env.local`, optional): `BACKEND_URL` (default `http://local
 
 | Access | Endpoints |
 |--------|-----------|
-| Public | `GET /api/ping` · `GET /api/categories` · `GET /api/cactus` · `GET /api/cactus/:id` · `GET /api/auctions/active` · `GET /api/auction/:cactusId` · `GET /api/auction/history/:cactusId` · `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/logout` |
-| Logged in | `GET /api/auth/me` · `GET /api/auth/my-bids` · `GET /api/auth/my-orders` · `POST /api/auction/bid` · `/api/cart` (GET, POST, PUT, DELETE) · `POST /api/orders` · `GET /api/orders` · `GET /api/orders/:id` (own orders only) |
+| Public | `GET /api/ping` · `GET /api/config` (currency, shipping, tax, public Razorpay key) · `POST /api/payments/razorpay/webhook` (signature-checked) · `GET /api/categories` · `GET /api/cactus` · `GET /api/cactus/:id` · `GET /api/auctions/active` · `GET /api/auction/:cactusId` · `GET /api/auction/history/:cactusId` · `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/logout` |
+| Logged in | `GET /api/auth/me` · `GET /api/auth/my-bids` · `GET /api/auth/my-orders` · `POST /api/auction/bid` · `/api/cart` (GET, POST, PUT, DELETE) · `POST /api/orders` · `GET /api/orders` · `GET /api/orders/:id` (own orders only) · `POST /api/orders/:id/pay` · `POST /api/payments/razorpay/verify` |
 | Admin | `POST/PUT/DELETE /api/cactus` · `GET /api/admin/stats` · `GET /api/admin/pending-payments` · `GET /api/admin/payment-audit/:orderId` · `POST /api/admin/verify-payment` · `GET /api/debug/images` |
 
 Security rules the API enforces:
 - Admin routes check the user's role **in the database** on every request.
-- Order prices, shipping (free from $75, else $9.99) and tax (8%) are **computed on the
-  server** from database prices. Anything price-related sent by the browser is ignored.
-- Google Pay orders need a UPI transaction ID (UTR). They stay `pending_verification`
-  until an admin approves or rejects them, and every decision is written to `payment_audit`.
+- Order prices, shipping and tax are **computed on the server** from database prices.
+  Anything price-related sent by the browser is ignored.
+- An order is marked **paid only** after Razorpay's payment signature checks out
+  (`/verify`) or Razorpay's signed webhook confirms it. The browser can't mark an order paid.
+- Manual UPI orders (`paymentMethod: "googlepay"` + UTR, still used by the mobile app)
+  stay `pending_verification` until an admin approves or rejects them. Every decision
+  is written to `payment_audit`.
+
+## Payments with Razorpay
+
+**How it works**
+
+1. The customer clicks **Pay**. The server saves the order as `awaiting_payment` and
+   creates a Razorpay order for the amount *it* calculated.
+2. Razorpay's own secure window opens (UPI / Google Pay, cards, netbanking, wallets).
+   Card numbers and UPI PINs never touch CactusMart.
+3. On success, the server checks Razorpay's signature and marks the order `paid`.
+4. If the customer closes the window, the order stays unpaid and they can finish later
+   with **Pay now** on the order page or in My Orders. No duplicate order is created.
+5. The **webhook** is a safety net: if the browser closes right after paying, Razorpay
+   tells the server directly.
+
+**Set it up (test mode first)**
+
+1. Sign up at razorpay.com and switch the dashboard to **Test Mode**.
+2. Go to **Account & Settings → API Keys → Generate Key**, then put both values in
+   `backend/.env` as `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`. Restart the backend; it
+   should print `💳 Razorpay → ON (test keys)`.
+3. Place an order and pay with Razorpay's test cards or test UPI IDs (listed in
+   Razorpay's docs under *Test Card Details* / *Test UPI*).
+4. **Webhook** (needed once the site is online; Razorpay can't reach `localhost`):
+   go to **Account & Settings → Webhooks → Add New Webhook**.
+   - URL: `https://<your-backend>/api/payments/razorpay/webhook`
+   - Events: `payment.captured`, `order.paid`
+   - Choose a secret and put the same value in `RAZORPAY_WEBHOOK_SECRET`.
+5. Keep **automatic capture** on (Razorpay's default), so successful payments are captured.
+
+**Going live:** complete Razorpay's KYC, then generate **live** keys (`rzp_live_…`). Put them
+only in your production server's environment, and add a separate live-mode webhook.

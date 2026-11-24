@@ -2,6 +2,7 @@
 
 import { BidHistory as BidHistoryType } from '../../types';
 import { cn } from '../../utils/cn';
+import { formatPrice } from '@/utils/money';
 
 interface BidHistoryProps {
   bids:    BidHistoryType[];
@@ -114,7 +115,7 @@ export function BidHistory({ bids, loading }: BidHistoryProps) {
                   'text-sm font-semibold flex-shrink-0',
                   isHighest ? 'text-red-500' : 'text-gray-700 dark:text-gray-300',
                 )}>
-                  ${bid.amount.toFixed(2)}
+                  {formatPrice(bid.amount)}
                 </span>
               </li>
             );

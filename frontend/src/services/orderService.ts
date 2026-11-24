@@ -21,8 +21,8 @@ export interface OrderAddress {
 export interface CreateOrderPayload {
   items:          { cactusId: number; quantity: number }[];
   address:        OrderAddress;
-  paymentMethod:  'card' | 'paypal' | 'applepay' | 'googlepay';
-  transactionId?: string;   // required for googlepay (UPI UTR)
+  paymentMethod:  'razorpay' | 'googlepay';
+  transactionId?: string;   // required for googlepay (manual UPI, UTR)
 }
 
 export interface OrderCreatedResponse {

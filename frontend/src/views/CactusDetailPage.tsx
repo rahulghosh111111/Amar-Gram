@@ -17,6 +17,7 @@ import { CactusGallery }         from '../components/cactus/CactusGallery';
 import { Badge }                 from '../components/ui/Badge';
 import { CactusDetailSkeleton }  from '../components/ui/LoadingSkeleton';
 import { cn }                    from '../utils/cn';
+import { formatPrice } from '@/utils/money';
 
 // ── Care tips by category ─────────────────────────────────────
 const CARE_TIPS: Record<string, { icon: string; title: string; detail: string }[]> = {
@@ -231,7 +232,7 @@ export function CactusDetailPage() {
       ]);
       setSelectedBid(parseFloat((selectedBid + auction.bidIncrement).toFixed(2)));
       setBidSuccess(true);
-      showToast(`Bid of $${selectedBid.toFixed(2)} placed! 🎉`);
+      showToast(`Bid of ${formatPrice(selectedBid)} placed! 🎉`);
       setTimeout(() => setBidSuccess(false), 4_000);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to place bid';
@@ -331,7 +332,7 @@ export function CactusDetailPage() {
           {/* Price */}
           <div className="flex items-baseline gap-2">
             <span className="font-display text-3xl text-gray-900 dark:text-white">
-              ${Number(cactus.basePrice).toFixed(2)}
+              {formatPrice(Number(cactus.basePrice))}
             </span>
             <span className="text-sm text-gray-400">base price</span>
           </div>
@@ -350,8 +351,8 @@ export function CactusDetailPage() {
                 {/* Starting / Current */}
                 <div className="grid grid-cols-2 gap-3">
                   {[
-                    { label: 'Starting Price', value: `$${Number(auction.startPrice).toFixed(2)}`,  red: false },
-                    { label: 'Current Bid',    value: `$${Number(auction.currentPrice).toFixed(2)}`, red: true  },
+                    { label: 'Starting Price', value: `${formatPrice(Number(auction.startPrice))}`,  red: false },
+                    { label: 'Current Bid',    value: `${formatPrice(Number(auction.currentPrice))}`, red: true  },
                   ].map(({ label, value, red }) => (
                     <div key={label} className="bg-gray-50 dark:bg-gray-800 rounded-lg p-3 border border-gray-100 dark:border-gray-700">
                       <p className="text-xs text-gray-400 mb-1">{label}</p>
@@ -394,7 +395,7 @@ export function CactusDetailPage() {
                       className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-cactus-500 cursor-pointer"
                     >
                       {bidOptions.map((v, i) => (
-                        <option key={v} value={v}>${v.toFixed(2)}{i === 0 ? ' (minimum)' : ''}</option>
+                        <option key={v} value={v}>{formatPrice(v)}{i === 0 ? ' (minimum)' : ''}</option>
                       ))}
                     </select>
 
@@ -412,8 +413,8 @@ export function CactusDetailPage() {
                       {placing
                         ? <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Placing bid…</>
                         : isLoggedIn
-                          ? `Place Bid of $${selectedBid.toFixed(2)}`
-                          : `Log In to Bid — $${selectedBid.toFixed(2)}`
+                          ? `Place Bid of ${formatPrice(selectedBid)}`
+                          : `Log In to Bid — ${formatPrice(selectedBid)}`
                       }
                     </button>
 
@@ -456,7 +457,7 @@ export function CactusDetailPage() {
                               <p className="text-[11px] text-gray-400">{timeAgo(bid.placedAt)}</p>
                             </div>
                             <span className={cn('text-sm font-semibold flex-shrink-0', idx === 0 ? 'text-red-500' : 'text-gray-700 dark:text-gray-300')}>
-                              ${Number(bid.amount).toFixed(2)}
+                              {formatPrice(Number(bid.amount))}
                             </span>
                           </li>
                         );
@@ -501,9 +502,9 @@ export function CactusDetailPage() {
                 ) : inCart ? (
                   <>✓ In Cart — <span className="underline text-sm cursor-pointer" onClick={e => { e.stopPropagation(); router.push('/my-cart'); }}>View Cart</span></>
                 ) : isLoggedIn ? (
-                  `Add to Cart — $${Number(cactus.basePrice).toFixed(2)}`
+                  `Add to Cart — ${formatPrice(Number(cactus.basePrice))}`
                 ) : (
-                  `Log In to Add — $${Number(cactus.basePrice).toFixed(2)}`
+                  `Log In to Add — ${formatPrice(Number(cactus.basePrice))}`
                 )}
               </button>
 

@@ -16,6 +16,7 @@ import { Badge }    from '../components/ui/Badge';
 import { useToast } from '../context/ToastContext';
 import { useAuth }  from '../context/AuthContext';
 import { cn }       from '../utils/cn';
+import { formatPrice } from '@/utils/money';
 
 // ── Types ─────────────────────────────────────────────────────
 type ModalMode = 'add' | 'edit' | null;
@@ -27,7 +28,7 @@ interface CactusForm {
 }
 const EMPTY_FORM: CactusForm = {
   name:'', description:'', categoryId:'', basePrice:'',
-  forAuction:false, startPrice:'', bidIncrement:'2.50', auctionHours:'48', videoUrl:'',
+  forAuction:false, startPrice:'', bidIncrement:'50', auctionHours:'48', videoUrl:'',
 };
 
 const inputCls = (err?: string) => cn(
@@ -225,7 +226,7 @@ export function AdminPage() {
       fd.append('forAuction', String(form.forAuction));
       if (form.forAuction) {
         fd.append('startPrice', form.startPrice || form.basePrice);
-        fd.append('bidIncrement', form.bidIncrement || '2.50');
+        fd.append('bidIncrement', form.bidIncrement || '50');
         fd.append('auctionHours', form.auctionHours || '48');
       }
       if (form.videoUrl.trim()) fd.append('videoUrl', form.videoUrl.trim());
@@ -368,7 +369,7 @@ export function AdminPage() {
             </div>
             {statsLoading ? <div className="h-10 w-12 bg-gray-100 dark:bg-gray-800 rounded animate-pulse mt-2" />
               : <p className="font-display text-5xl text-gray-900 dark:text-white mt-1">{stats?.bidsToday ?? 0}</p>}
-            <p className="text-sm text-cactus-600 dark:text-cactus-400 mt-1">${(stats?.bidsTodayValue??0).toFixed(0)} total value</p>
+            <p className="text-sm text-cactus-600 dark:text-cactus-400 mt-1">{formatPrice((stats?.bidsTodayValue??0))} total value</p>
           </div>
           {/* Registered Bidders */}
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col justify-between min-h-[140px]">
@@ -390,7 +391,7 @@ export function AdminPage() {
               <p className="text-xs text-gray-400 mt-0.5">Past 7 days</p>
             </div>
             <div className="text-right">
-              <p className="font-display text-xl text-gray-900 dark:text-white">${chartData.reduce((s,d)=>s+d.revenue,0).toFixed(0)}</p>
+              <p className="font-display text-xl text-gray-900 dark:text-white">{formatPrice(chartData.reduce((s,d)=>s+d.revenue,0))}</p>
               <p className="text-xs text-gray-400">total this week</p>
             </div>
           </div>
@@ -403,12 +404,12 @@ export function AdminPage() {
                   return (
                     <div key={day} className="flex flex-col items-center gap-1 flex-1 group">
                       <div className="relative w-full flex items-end" style={{height:'100%'}}>
-                        <div title={`${day}: $${revenue.toFixed(0)} (${bidCount} bids)`}
+                        <div title={`${day}: ${formatPrice(revenue)} (${bidCount} bids)`}
                           style={{height:pct>0?`${pct}%`:'3px'}}
                           className={cn('w-full rounded-t transition-all duration-500 cursor-pointer',isToday?'bg-amber-400 hover:bg-amber-500':'bg-cactus-400 dark:bg-cactus-600 hover:bg-cactus-500')}/>
                         <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex flex-col items-center pointer-events-none z-10">
                           <div className="bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-[10px] font-medium px-2 py-1 rounded whitespace-nowrap shadow">
-                            ${revenue.toFixed(0)} · {bidCount} bid{bidCount!==1?'s':''}
+                            {formatPrice(revenue)} · {bidCount} bid{bidCount!==1?'s':''}
                           </div>
                           <div className="w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900 dark:border-t-white"/>
                         </div>
@@ -474,7 +475,7 @@ export function AdminPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3"><Badge variant="success">{c.categoryName}</Badge></td>
-                    <td className="px-4 py-3 text-right font-semibold text-gray-900 dark:text-white">${Number(c.basePrice).toFixed(2)}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-gray-900 dark:text-white">{formatPrice(Number(c.basePrice))}</td>
                     <td className="px-4 py-3 text-right">
                       {(c as any).ratingCount > 0 ? (
                         <div className="flex items-center justify-end gap-1">
@@ -592,7 +593,7 @@ export function AdminPage() {
                     {order.email}
                   </p>
                   <div className="flex items-center gap-4 mt-1 flex-wrap">
-                    <span className="text-sm font-semibold text-cactus-700 dark:text-cactus-400">${order.total.toFixed(2)}</span>
+                    <span className="text-sm font-semibold text-cactus-700 dark:text-cactus-400">{formatPrice(order.total)}</span>
                     <span className="text-xs text-gray-400">{new Date(order.createdAt).toLocaleString()}</span>
                     {order.transactionId && (
                       <span className="text-xs font-mono bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded text-gray-600 dark:text-gray-400">
@@ -644,7 +645,7 @@ export function AdminPage() {
                       <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4 flex flex-col gap-2 text-sm">
                         {[
                           { label:'Method',  value:'Google Pay / UPI' },
-                          { label:'Amount',  value:`$${order.total.toFixed(2)}` },
+                          { label:'Amount',  value:`${formatPrice(order.total)}` },
                         ].map(({label,value})=>(
                           <div key={label} className="flex items-start justify-between gap-2">
                             <span className="text-gray-400 dark:text-gray-500 flex-shrink-0">{label}</span>
@@ -671,7 +672,7 @@ export function AdminPage() {
                         {(order.items??[]).map((item,i)=>(
                           <div key={i} className="flex items-center justify-between text-sm">
                             <span className="text-gray-700 dark:text-gray-300">{item.name} <span className="text-gray-400">×{item.quantity}</span></span>
-                            <span className="font-medium text-gray-900 dark:text-white">${(item.quantity*item.unitPrice).toFixed(2)}</span>
+                            <span className="font-medium text-gray-900 dark:text-white">{formatPrice((item.quantity*item.unitPrice))}</span>
                           </div>
                         ))}
                         {(!order.items||order.items.length===0) && <p className="text-sm text-gray-400">No items found</p>}
@@ -775,10 +776,10 @@ export function AdminPage() {
                   className={inputCls()+' resize-none'}/>
               </Field>
 
-              <Field label="Base Price ($)" required error={formErrors.basePrice}>
+              <Field label="Base Price (₹)" required error={formErrors.basePrice}>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
-                  <input type="number" min="0" step="0.01" placeholder="0.00" value={form.basePrice}
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">₹</span>
+                  <input type="number" min="0" step="1" placeholder="499" value={form.basePrice}
                     onChange={e=>setForm({...form,basePrice:e.target.value})}
                     className={cn(inputCls(formErrors.basePrice),'pl-7')}/>
                 </div>
@@ -806,18 +807,18 @@ export function AdminPage() {
                 </div>
                 {form.forAuction && (
                   <div className="grid grid-cols-3 gap-3 p-4 border border-red-100 dark:border-red-900 rounded-xl bg-white dark:bg-gray-900">
-                    <Field label="Starting Bid ($)" required error={formErrors.startPrice}>
+                    <Field label="Starting Bid (₹)" required error={formErrors.startPrice}>
                       <div className="relative">
-                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">$</span>
-                        <input type="number" min="0" step="0.01" placeholder="0.00" value={form.startPrice}
+                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">₹</span>
+                        <input type="number" min="0" step="1" placeholder="499" value={form.startPrice}
                           onChange={e=>setForm({...form,startPrice:e.target.value})}
                           className={cn(inputCls(formErrors.startPrice),'pl-6 text-xs py-2')}/>
                       </div>
                     </Field>
-                    <Field label="Increment ($)">
+                    <Field label="Increment (₹)">
                       <div className="relative">
-                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">$</span>
-                        <input type="number" min="0.50" step="0.50" placeholder="2.50" value={form.bidIncrement}
+                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">₹</span>
+                        <input type="number" min="1" step="1" placeholder="50" value={form.bidIncrement}
                           onChange={e=>setForm({...form,bidIncrement:e.target.value})}
                           className={cn(inputCls(),'pl-6 text-xs py-2')}/>
                       </div>

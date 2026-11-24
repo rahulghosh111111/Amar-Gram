@@ -8,6 +8,7 @@
 import { useRouter } from 'next/navigation';
 import { CactusListItem } from '../../types';
 import { Badge } from '../ui/Badge';
+import { formatPrice } from '@/utils/money';
 
 interface CactusCardProps {
   cactus: CactusListItem;
@@ -149,14 +150,14 @@ export function CactusCard({ cactus }: CactusCardProps) {
               <div>
                 <p className="text-[10px] text-gray-400 leading-none mb-0.5">starts at</p>
                 <p className="text-base font-semibold text-gray-900 dark:text-white">
-                  ${Number(cactus.basePrice).toFixed(2)}
+                  {formatPrice(Number(cactus.basePrice))}
                 </p>
               </div>
             ) : (
               <div>
                 <p className="text-[10px] text-gray-400 leading-none mb-0.5">price</p>
                 <p className="text-base font-semibold text-gray-900 dark:text-white">
-                  ${Number(cactus.basePrice).toFixed(2)}
+                  {formatPrice(Number(cactus.basePrice))}
                 </p>
               </div>
             )}

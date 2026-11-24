@@ -98,7 +98,7 @@ npm --prefix backend run make-admin -- someone@example.com --revoke
 | Hosted PostgreSQL (Neon, Supabase, Railway…) | Production database | When going live |
 | Backend hosting (Render, Railway, Fly.io, a VPS) | Runs the Express API | When going live |
 | Vercel | Runs the Next.js frontend, plus Blob storage for images | When going live |
-| Payment gateway (Razorpay, Stripe…) | Real card/UPI payments | Before taking real money |
+| Razorpay | Online payments (UPI, cards, netbanking, wallets) | Now, in Test Mode; KYC before real money |
 | SMTP (Gmail App Password, Brevo, Resend…) | Payment emails | Optional |
 | Twilio | Payment SMS | Optional |
 | Domain registrar | Your own web address | Optional |
@@ -119,19 +119,25 @@ npm --prefix backend run make-admin -- someone@example.com --revoke
 These are not bugs introduced by the recent changes. They are features the project
 doesn't have yet:
 
-- **Card payments are fake.** The card form collects numbers in the browser and charges
-  nothing. Replace it with a hosted checkout (Razorpay/Stripe) before going live. Never
-  handle raw card numbers yourself (PCI-DSS rules).
-- **PayPal and Apple Pay aren't connected.** Orders paid with them are marked paid
-  without any payment.
-- **Google Pay is manual.** The customer pays your UPI ID and types in the transaction
-  ID; an admin approves it in the Admin Dashboard. Add your real UPI ID or QR code to
-  the checkout text in `frontend/src/views/CheckoutPage.tsx`.
+- **Razorpay needs your account.** Payments are built in (see "Payments with Razorpay" in
+  README.md), but nothing can be paid until you add your keys. Test with test keys first,
+  then complete Razorpay's KYC for live keys. The old fake card form and the PayPal and
+  Apple Pay buttons have been removed.
+- **Legal pages.** Payment providers check that your site has real Terms, Privacy,
+  Refund/Cancellation, Shipping and Contact pages. The footer links lead nowhere yet.
+- **Tax.** `TAX_RATE` defaults to 0 (no tax line). Ask your accountant which GST rate
+  applies, if any, and set it in `backend/.env`.
+- **Unpaid orders are never cleaned up.** Orders the customer never paid for stay
+  "awaiting payment" forever. Consider cancelling them after a day or two.
+- **Promo codes were removed.** The old ones only changed the number shown in the cart;
+  the server never applied them. Add them on the server if you want discounts.
+- **The manual Google Pay (UTR) flow still exists on the server** for the mobile app. An
+  admin approves those payments in the Admin Dashboard.
 - **No login rate limit**, password reset or email verification.
 - **Error responses include raw database messages.** Hide them in production.
 - **Auctions:** the server only checks that a bid beats the current price, not the bid
   increment. Auctions never "close" or create an order for the winner.
-- **Order confirmation** promises a receipt email, but none is sent for orders.
+- **No order emails** are sent by CactusMart itself. Razorpay sends its own payment receipt.
 - **Seed data** uses hot-linked Unsplash photos and a placeholder YouTube embed on
   "Golden Barrel" (`database/cactusmart-db.sql`, a well-known prank video). Replace them
   with your own media.
@@ -142,8 +148,10 @@ doesn't have yet:
 1. Create a hosted PostgreSQL database. Run the migrations from README.md against it
    (`psql "<your hosted URL>" -f database/…`).
 2. Deploy `backend/` and set these environment variables: `POSTGRES_URL`, `JWT_SECRET`,
-   `NODE_ENV=production`, `BLOB_READ_WRITE_TOKEN`. Most hosts wipe local disk, so
-   uploads need Blob or another file store.
+   `NODE_ENV=production`, `BLOB_READ_WRITE_TOKEN`, `RAZORPAY_KEY_ID`,
+   `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`. Most hosts wipe local disk, so
+   uploads need Blob or another file store. Add the Razorpay webhook pointing at
+   `https://<your-backend>/api/payments/razorpay/webhook`.
 3. Deploy `frontend/` to Vercel (root directory `frontend`) with
    `BACKEND_URL=https://<your-backend-address>`.
 4. Run `make-admin` against the production database, with `POSTGRES_URL` pointing at it.

@@ -7,6 +7,7 @@ import { useAuth }      from '../context/AuthContext';
 import { useAuthModal } from '../context/AuthModalContext';
 import { useToast }     from '../context/ToastContext';
 import { cn }           from '../utils/cn';
+import { formatPrice } from '@/utils/money';
 
 interface MyBid { id:number; myAmount:number; currentPrice:number; endsAt:string; isActive:boolean; cactusId:number; cactusName:string; thumbnailUrl:string|null; status:'winning'|'outbid'|'won'|'lost'; placedAt:string; }
 interface OrderItem { name:string; quantity:number; unitPrice:number; thumbnailUrl:string|null; }
@@ -30,6 +31,7 @@ const ORDER_STATUS_CFG: Record<string,{label:string;cls:string}> = {
 const PAY_STATUS_CFG: Record<string,{label:string;cls:string}> = {
   paid:                 { label:'Paid',                 cls:'bg-cactus-100 dark:bg-cactus-900 text-cactus-700 dark:text-cactus-300' },
   pending_verification: { label:'Pending Verification', cls:'bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300' },
+  awaiting_payment:     { label:'Not Paid',             cls:'bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300' },
   rejected:             { label:'Rejected',             cls:'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300' },
   pending:              { label:'Pending',              cls:'bg-gray-100 dark:bg-gray-800 text-gray-500' },
 };
@@ -124,8 +126,8 @@ export function ProfilePage() {
                     return (
                       <tr key={bid.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors">
                         <td className="px-4 py-3"><div className="flex items-center gap-3"><div className="w-10 h-10 rounded-lg bg-cactus-50 dark:bg-cactus-950 flex-shrink-0 overflow-hidden flex items-center justify-center">{bid.thumbnailUrl?<img src={bid.thumbnailUrl} alt="" className="w-full h-full object-cover"/>:<span className="text-lg">🌵</span>}</div><span className="font-medium text-gray-900 dark:text-white">{bid.cactusName}</span></div></td>
-                        <td className="px-4 py-3 font-medium text-gray-700 dark:text-gray-300">${Number(bid.myAmount).toFixed(2)}</td>
-                        <td className="px-4 py-3"><span className={cn('font-semibold',bid.myAmount>=bid.currentPrice?'text-cactus-600 dark:text-cactus-400':'text-red-500')}>${Number(bid.currentPrice).toFixed(2)}</span></td>
+                        <td className="px-4 py-3 font-medium text-gray-700 dark:text-gray-300">{formatPrice(Number(bid.myAmount))}</td>
+                        <td className="px-4 py-3"><span className={cn('font-semibold',bid.myAmount>=bid.currentPrice?'text-cactus-600 dark:text-cactus-400':'text-red-500')}>{formatPrice(Number(bid.currentPrice))}</span></td>
                         <td className="px-4 py-3"><span className={cn('text-[11px] font-semibold px-2.5 py-1 rounded-full',cfg?.cls??'bg-gray-100 text-gray-500')}>{cfg?.label??bid.status}</span></td>
                         <td className="px-4 py-3 text-gray-400 text-xs">{bid.isActive?timeLeft(bid.endsAt):'Ended'}</td>
                         <td className="px-4 py-3">{bid.isActive&&bid.status==='outbid'&&<button onClick={()=>router.push(`/cactus/${bid.cactusId}`)} className="px-3 py-1.5 bg-cactus-600 hover:bg-cactus-700 text-white text-xs font-semibold rounded-lg transition-colors">Rebid</button>}{(bid.status==='winning'||!bid.isActive)&&<button onClick={()=>router.push(`/cactus/${bid.cactusId}`)} className="px-3 py-1.5 border border-gray-200 dark:border-gray-700 text-gray-500 text-xs font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">View</button>}</td>
@@ -150,14 +152,22 @@ export function ProfilePage() {
                 <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800">
                   <div className="flex items-center gap-4">
                     <div><p className="text-xs text-gray-400 mb-0.5">Order</p><p className="font-semibold text-gray-900 dark:text-white font-mono">{order.orderNumber}</p></div>
-                    <div><p className="text-xs text-gray-400 mb-0.5">Date</p><p className="text-sm text-gray-600 dark:text-gray-400">{new Date(order.createdAt).toLocaleDateString('en-US',{day:'numeric',month:'short',year:'numeric'})}</p></div>
+                    <div><p className="text-xs text-gray-400 mb-0.5">Date</p><p className="text-sm text-gray-600 dark:text-gray-400">{new Date(order.createdAt).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</p></div>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap justify-end">
                     <Badge status={order.orderStatus??order.status} map={ORDER_STATUS_CFG} />
-                    {order.paymentMethod==='googlepay' && <Badge status={order.paymentStatus??'pending'} map={PAY_STATUS_CFG} />}
-                    <p className="font-display text-lg text-gray-900 dark:text-white">${Number(order.total).toFixed(2)}</p>
+                    {order.paymentStatus && order.paymentStatus!=='paid' && <Badge status={order.paymentStatus} map={PAY_STATUS_CFG} />}
+                    <p className="font-display text-lg text-gray-900 dark:text-white">{formatPrice(Number(order.total))}</p>
                   </div>
                 </div>
+                {/* Unpaid Razorpay order */}
+                {order.paymentStatus==='awaiting_payment' && (
+                  <div className="px-5 py-2.5 bg-amber-50 dark:bg-amber-950 border-b border-amber-100 dark:border-amber-900 flex items-center gap-3 text-xs text-amber-700 dark:text-amber-300">
+                    <span>⏳ This order isn&apos;t paid yet, so it won&apos;t ship.</span>
+                    <button onClick={()=>router.push(`/order-confirmed?id=${order.id}`)}
+                      className="ml-auto px-3 py-1.5 bg-cactus-600 hover:bg-cactus-700 text-white font-semibold rounded-lg">Pay now</button>
+                  </div>
+                )}
                 {/* GPay pending note */}
                 {order.paymentMethod==='googlepay' && order.paymentStatus==='pending_verification' && (
                   <div className="px-5 py-2 bg-amber-50 dark:bg-amber-950 border-b border-amber-100 dark:border-amber-900 flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
@@ -176,8 +186,8 @@ export function ProfilePage() {
                   {order.items.map((item,i)=>(
                     <div key={i} className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-lg bg-cactus-50 dark:bg-cactus-950 flex-shrink-0 overflow-hidden flex items-center justify-center">{item.thumbnailUrl?<img src={item.thumbnailUrl} alt="" className="w-full h-full object-cover"/>:<span>🌵</span>}</div>
-                      <div className="flex-1"><p className="text-sm font-medium text-gray-800 dark:text-gray-200">{item.name}</p><p className="text-xs text-gray-400">Qty: {item.quantity} × ${Number(item.unitPrice).toFixed(2)}</p></div>
-                      <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">${(item.quantity*Number(item.unitPrice)).toFixed(2)}</p>
+                      <div className="flex-1"><p className="text-sm font-medium text-gray-800 dark:text-gray-200">{item.name}</p><p className="text-xs text-gray-400">Qty: {item.quantity} × {formatPrice(Number(item.unitPrice))}</p></div>
+                      <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">{formatPrice((item.quantity*Number(item.unitPrice)))}</p>
                     </div>
                   ))}
                 </div>
