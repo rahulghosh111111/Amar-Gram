@@ -1,0 +1,1209 @@
+// server.js — CactusMart Complete Backend
+// Install deps:
+//   npm install express cors pg formidable dotenv bcryptjs jsonwebtoken cookie-parser @vercel/blob
+
+import express           from 'express';
+import cors              from 'cors';
+import cookieParser      from 'cookie-parser';
+import { Pool }          from 'pg';
+import formidable        from 'formidable';
+import fs                from 'fs/promises';
+import fsSync            from 'fs';
+import path              from 'path';
+import { fileURLToPath } from 'url';
+import bcrypt            from 'bcryptjs';
+import jwt               from 'jsonwebtoken';
+import dotenv            from 'dotenv';
+import { put, del }      from '@vercel/blob';
+import { notifyPaymentDecision, notificationStatus } from './notify.js';
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname  = path.dirname(__filename);
+const app        = express();
+const PORT       = process.env.PORT || 3000;
+const IS_PROD    = process.env.NODE_ENV === 'production';
+const PUBLIC_DIR = path.join(__dirname, 'public');
+
+// A known default secret would let anyone forge login tokens, so it is only
+// allowed in development. In production the server refuses to start without one.
+const JWT_SECRET = process.env.JWT_SECRET || (IS_PROD ? null : 'cactusmart_dev_secret_change_in_prod');
+if (!JWT_SECRET) {
+  console.error('❌ JWT_SECRET is not set. Refusing to start in production without it.');
+  process.exit(1);
+}
+
+// ── Order pricing rules (keep in sync with the checkout page display) ──
+const SHIPPING_THRESHOLD_CENTS = 7500;   // free shipping from $75
+const SHIPPING_COST_CENTS      = 999;    // otherwise $9.99
+const TAX_RATE                 = 0.08;   // 8%
+const PAYMENT_METHODS          = ['card', 'paypal', 'applepay', 'googlepay'];
+const EMAIL_RE                 = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// ── Small shared helpers ──
+const httpError         = (status, message) => Object.assign(new Error(message), { status });
+const formatOrderNumber = id => `CM-${String(id).padStart(6, '0')}`;
+const centsToNumber     = c => Math.round(c) / 100;
+
+// ════════════════════════════════════════════════════════════
+//  MIDDLEWARE
+// ════════════════════════════════════════════════════════════
+app.use(cors({
+  origin: [
+    'http://localhost:5173',
+    'http://localhost:3000',
+    'http://127.0.0.1:5173',
+    process.env.FRONTEND_URL,
+  ].filter(Boolean),
+  credentials: true,
+}));
+app.use(express.json());
+app.use(cookieParser());
+app.use(express.static(PUBLIC_DIR));
+
+// ════════════════════════════════════════════════════════════
+//  DATABASE
+// ════════════════════════════════════════════════════════════
+const pool = new Pool({
+  connectionString: process.env.POSTGRES_URL,
+  ssl: process.env.POSTGRES_URL?.includes('localhost')
+    ? false
+    : { rejectUnauthorized: false },
+});
+
+pool.on('connect', () => console.log('🐘 PostgreSQL connected'));
+pool.on('error',  (err) => console.error('🐘 PG error:', err.message));
+
+// ════════════════════════════════════════════════════════════
+//  VERCEL BLOB HELPERS
+// ════════════════════════════════════════════════════════════
+
+/**
+ * Upload a single image file to Vercel Blob.
+ * Returns the public CDN URL (e.g. https://xxxx.public.blob.vercel-storage.com/photo.jpg)
+ * Falls back gracefully if BLOB_READ_WRITE_TOKEN is missing (dev mode).
+ */
+async function uploadToBlob(file) {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    // Dev fallback: copy to public/images/ and return a local /images/ URL
+    const uploadDir = path.join(__dirname, 'public', 'images');
+    await fs.mkdir(uploadDir, { recursive: true });
+    const filename  = `${Date.now()}_${file.originalFilename || path.basename(file.filepath)}`;
+    const destPath  = path.join(uploadDir, filename);
+    await fs.copyFile(file.filepath, destPath);
+    console.warn('⚠️  BLOB_READ_WRITE_TOKEN not set — saved locally:', filename);
+    return `/images/${filename}`;
+  }
+
+  const buffer   = await fs.readFile(file.filepath);
+  const filename = `cactus/${Date.now()}_${file.originalFilename || 'image'}`;
+  const blob     = await put(filename, buffer, {
+    access:      'public',
+    contentType: file.mimetype || 'image/jpeg',
+    token:       process.env.BLOB_READ_WRITE_TOKEN,
+  });
+  console.log(`☁️  Blob uploaded: ${blob.url}`);
+  return blob.url;
+}
+
+/**
+ * Delete a blob URL from Vercel Blob storage.
+ * Silently skips local /images/ URLs (dev mode).
+ */
+async function deleteFromBlob(url) {
+  if (!url) return;
+  if (!url.startsWith('http') || !process.env.BLOB_READ_WRITE_TOKEN) return;
+  try {
+    await del(url, { token: process.env.BLOB_READ_WRITE_TOKEN });
+    console.log(`🗑️  Blob deleted: ${url}`);
+  } catch (err) {
+    console.warn(`⚠️  Could not delete blob ${url}:`, err.message);
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+//  AUTH HELPERS
+// ════════════════════════════════════════════════════════════
+function signToken(userId) {
+  return jwt.sign({ sub: userId }, JWT_SECRET, { expiresIn: '7d' });
+}
+
+function sendAuthCookie(res, token) {
+  res.cookie('auth_token', token, {
+    httpOnly: true,
+    secure:   process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge:   7 * 24 * 60 * 60 * 1000,
+  });
+}
+
+function authenticate(req, res, next) {
+  try {
+    const token =
+      req.cookies?.auth_token ??
+      req.headers.authorization?.replace('Bearer ', '');
+    if (!token) {
+      console.warn(`🔒 Unauthenticated request: ${req.method} ${req.path}`);
+      return res.status(401).json({ error: 'Not authenticated — please log in' });
+    }
+    const payload = jwt.verify(token, JWT_SECRET);
+    req.userId    = payload.sub;
+    next();
+  } catch (err) {
+    console.warn(`🔒 Invalid token: ${err.message}`);
+    return res.status(401).json({ error: 'Invalid or expired session — please log in again' });
+  }
+}
+
+async function getRole(userId) {
+  const { rows } = await pool.query('SELECT role FROM users WHERE id::text=$1', [userId]);
+  return rows[0]?.role ?? null;
+}
+
+// Must run AFTER authenticate. The role is read from the database on every
+// request (the token only holds the user id), so promoting or demoting an
+// admin takes effect immediately.
+async function requireAdmin(req, res, next) {
+  try {
+    if ((await getRole(req.userId)) !== 'admin') {
+      console.warn(`⛔ Non-admin ${req.userId} tried ${req.method} ${req.path}`);
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+    next();
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+const adminOnly = [authenticate, requireAdmin];
+
+// ════════════════════════════════════════════════════════════
+//  DEBUG
+// ════════════════════════════════════════════════════════════
+app.get('/api/debug/images', adminOnly, async (req, res) => {
+  const imgDir = path.join(PUBLIC_DIR, 'images');
+  const files  = fsSync.existsSync(imgDir) ? await fs.readdir(imgDir) : [];
+  res.json({
+    publicDir: PUBLIC_DIR,
+    imageDir:  imgDir,
+    count:     files.length,
+    files:     files.slice(0, 30),
+    blobToken: !!process.env.BLOB_READ_WRITE_TOKEN,
+  });
+});
+
+app.get('/api/ping', (req, res) => {
+  res.json({ ok: true, time: new Date().toISOString() });
+});
+
+// ════════════════════════════════════════════════════════════
+//  AUTH — REGISTER
+// ════════════════════════════════════════════════════════════
+app.post('/api/auth/register', async (req, res) => {
+  const { username, email, password } = req.body ?? {};
+  console.log(`📝 Register attempt: ${email}`);
+
+  if (!username?.trim() || !email?.trim() || !password)
+    return res.status(400).json({ error: 'username, email and password are required' });
+  if (password.length < 6)
+    return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    return res.status(400).json({ error: 'Invalid email address' });
+
+  try {
+    const existing = await pool.query(
+      'SELECT id FROM users WHERE email=$1 OR username=$2',
+      [email.toLowerCase(), username.trim()],
+    );
+    if (existing.rows.length)
+      return res.status(409).json({ error: 'Email or username already taken' });
+
+    const hashed = await bcrypt.hash(password, 10);
+    const { rows } = await pool.query(
+      `INSERT INTO users (id, username, email, password, role, created_at)
+       VALUES (gen_random_uuid(), $1, $2, $3, 'user', NOW())
+       RETURNING id, username, email, role, avatar`,
+      [username.trim(), email.toLowerCase(), hashed],
+    );
+    const user  = rows[0];
+    const token = signToken(user.id);
+    sendAuthCookie(res, token);
+    console.log(`✅ Registered: ${user.username} (${user.id})`);
+    res.json({ user: { id: user.id, username: user.username, email: user.email, role: user.role, avatar: user.avatar ?? null }, token });
+  } catch (err) {
+    console.error('Register error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  AUTH — LOGIN
+// ════════════════════════════════════════════════════════════
+app.post('/api/auth/login', async (req, res) => {
+  const { email, password } = req.body ?? {};
+  console.log(`🔑 Login attempt: ${email}`);
+
+  if (!email?.trim() || !password)
+    return res.status(400).json({ error: 'email and password are required' });
+
+  try {
+    const { rows } = await pool.query(
+      'SELECT id, username, email, password, role, avatar FROM users WHERE email=$1',
+      [email.toLowerCase().trim()],
+    );
+    if (!rows.length)
+      return res.status(401).json({ error: 'Invalid email or password' });
+
+    const user    = rows[0];
+    // Seeded users have no password hash; treat that as a failed login, not a crash
+    const isValid = user.password ? await bcrypt.compare(password, user.password) : false;
+    if (!isValid)
+      return res.status(401).json({ error: 'Invalid email or password' });
+
+    const token = signToken(user.id);
+    sendAuthCookie(res, token);
+    console.log(`✅ Login: ${user.username} (${user.id})`);
+    res.json({ user: { id: user.id, username: user.username, email: user.email, role: user.role, avatar: user.avatar ?? null }, token });
+  } catch (err) {
+    console.error('Login error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  AUTH — LOGOUT
+// ════════════════════════════════════════════════════════════
+app.post('/api/auth/logout', (req, res) => {
+  res.clearCookie('auth_token');
+  res.json({ message: 'Logged out' });
+});
+
+// ════════════════════════════════════════════════════════════
+//  AUTH — ME (restore session)
+// ════════════════════════════════════════════════════════════
+app.get('/api/auth/me', authenticate, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      'SELECT id, username, email, role, avatar FROM users WHERE id=$1',
+      [req.userId],
+    );
+    if (!rows.length) return res.status(404).json({ error: 'User not found' });
+    res.json(rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  AUTH — MY BIDS  (protected)
+// ════════════════════════════════════════════════════════════
+app.get('/api/auth/my-bids', authenticate, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT
+         b.id,
+         b.amount::float            AS "myAmount",
+         b.placed_at                AS "placedAt",
+         a.id                       AS "auctionId",
+         a.current_price::float     AS "currentPrice",
+         a.ends_at                  AS "endsAt",
+         a.is_active                AS "isActive",
+         c.id                       AS "cactusId",
+         c.name                     AS "cactusName",
+         (SELECT url FROM media WHERE cactus_id=c.id AND type='Image' ORDER BY sort_order ASC LIMIT 1) AS "thumbnailUrl",
+         CASE
+           WHEN NOT a.is_active OR a.ends_at<=NOW() THEN
+             CASE WHEN b.amount>=a.current_price THEN 'won' ELSE 'lost' END
+           ELSE
+             CASE WHEN b.amount>=a.current_price THEN 'winning' ELSE 'outbid' END
+         END AS status
+       FROM bid b
+       JOIN auction a ON a.id=b.auction_id
+       JOIN cactus  c ON c.id=a.cactus_id
+       WHERE b.user_id=$1
+       ORDER BY b.placed_at DESC`,
+      [req.userId],
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  AUTH — MY ORDERS  (protected)
+// ════════════════════════════════════════════════════════════
+app.get('/api/auth/my-orders', authenticate, async (req, res) => {
+  try {
+    const ordersResult = await pool.query(
+      `SELECT o.id, o.status, o.status AS "orderStatus", o.payment_status AS "paymentStatus",
+              o.transaction_id AS "transactionId", o.rejection_note AS "rejectionNote",
+              o.total::float, o.payment_method AS "paymentMethod", o.created_at AS "createdAt"
+       FROM orders o WHERE o.user_id=$1 ORDER BY o.created_at DESC`,
+      [req.userId],
+    );
+    if (!ordersResult.rows.length) return res.json([]);
+
+    const orderIds    = ordersResult.rows.map(o => o.id);
+    const itemsResult = await pool.query(
+      `SELECT oi.order_id AS "orderId", oi.quantity, oi.unit_price::float AS "unitPrice",
+              c.name, c.id AS "cactusId",
+              (SELECT url FROM media WHERE cactus_id=c.id AND type='Image' ORDER BY sort_order ASC LIMIT 1) AS "thumbnailUrl"
+       FROM order_items oi JOIN cactus c ON c.id=oi.cactus_id
+       WHERE oi.order_id=ANY($1)`,
+      [orderIds],
+    );
+
+    const itemsMap = {};
+    for (const item of itemsResult.rows) {
+      if (!itemsMap[item.orderId]) itemsMap[item.orderId] = [];
+      itemsMap[item.orderId].push(item);
+    }
+
+    res.json(ordersResult.rows.map(o => ({
+      ...o,
+      items:       itemsMap[o.id] ?? [],
+      orderNumber: `CM-${String(o.id).padStart(6,'0')}`,
+    })));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  CATEGORIES
+// ════════════════════════════════════════════════════════════
+app.get('/api/categories', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT id, name, description FROM categories ORDER BY name ASC');
+    res.json(result.rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  CACTUS — LIST
+// ════════════════════════════════════════════════════════════
+app.get('/api/cactus', async (req, res) => {
+  try {
+    const page       = Math.max(1, parseInt(req.query.page)  || 1);
+    const limit      = Math.min(parseInt(req.query.limit)    || 12, 100);
+    const offset     = (page - 1) * limit;
+    const categoryId = req.query.categoryId ? parseInt(req.query.categoryId) : null;
+    const search     = (req.query.search ?? '').trim();
+
+    const whereParts = [];
+    const params     = [];
+    if (categoryId) { params.push(categoryId); whereParts.push(`c.category_id=$${params.length}`); }
+    if (search)     { params.push(`%${search}%`); whereParts.push(`(c.name ILIKE $${params.length} OR c.description ILIKE $${params.length})`); }
+
+    const where       = whereParts.length ? `WHERE ${whereParts.join(' AND ')}` : '';
+    const countParams = [...params];
+    params.push(limit, offset);
+
+    const dataSql = `
+      SELECT c.id, c.name, c.description,
+             c.base_price::float AS "basePrice",
+             cat.name AS "categoryName", cat.id AS "categoryId",
+             COALESCE(c.rating,0)::float AS "rating",
+             COALESCE(c.rating_count,0)::int AS "ratingCount",
+             (SELECT url FROM media WHERE cactus_id=c.id AND type='Image' ORDER BY sort_order ASC NULLS LAST LIMIT 1) AS "thumbnailUrl",
+             CASE WHEN EXISTS (SELECT 1 FROM auction a WHERE a.cactus_id=c.id AND a.is_active=true AND a.ends_at>NOW())
+               THEN true ELSE false END AS "hasAuction"
+      FROM cactus c LEFT JOIN categories cat ON cat.id=c.category_id
+      ${where} ORDER BY c.id DESC
+      LIMIT $${params.length-1} OFFSET $${params.length}`;
+
+    const [data, count] = await Promise.all([
+      pool.query(dataSql, params),
+      pool.query(`SELECT COUNT(*)::int AS count FROM cactus c ${where}`, countParams),
+    ]);
+
+    res.json({ items: data.rows, totalCount: count.rows[0].count,
+      totalPages: Math.ceil(count.rows[0].count / limit), page, pageSize: limit });
+  } catch (err) {
+    console.error('GET /api/cactus:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  CACTUS — DETAIL
+// ════════════════════════════════════════════════════════════
+app.get('/api/cactus/:id', async (req, res) => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) return res.status(400).json({ error: 'Invalid ID' });
+  try {
+    const cactusRes = await pool.query(
+      `SELECT c.id, c.name, c.description, c.base_price::float AS "basePrice",
+              c.category_id AS "categoryId", c.created_at AS "createdAt",
+              COALESCE(c.rating,0)::float AS "rating",
+              COALESCE(c.rating_count,0)::int AS "ratingCount",
+              cat.name AS "categoryName"
+       FROM cactus c LEFT JOIN categories cat ON cat.id=c.category_id WHERE c.id=$1`, [id]);
+    if (!cactusRes.rows.length) return res.status(404).json({ error: `Cactus ${id} not found` });
+
+    const mediaRes   = await pool.query(
+      `SELECT id, type, url, COALESCE(sort_order,0) AS "sortOrder"
+       FROM media WHERE cactus_id=$1 ORDER BY sort_order ASC NULLS LAST, id ASC`, [id]);
+    const auctionRes = await pool.query(
+      `SELECT a.id, a.cactus_id AS "cactusId", a.start_price::float AS "startPrice",
+              a.current_price::float AS "currentPrice", a.bid_increment::float AS "bidIncrement",
+              a.ends_at AS "endsAt", a.is_active AS "isActive",
+              (SELECT COUNT(*)::int FROM bid WHERE auction_id=a.id) AS "totalBids"
+       FROM auction a WHERE a.cactus_id=$1 AND a.is_active=true AND a.ends_at>NOW() ORDER BY a.id DESC LIMIT 1`, [id]);
+
+    res.json({ ...cactusRes.rows[0], media: mediaRes.rows, auction: auctionRes.rows[0] ?? null });
+  } catch (err) {
+    console.error(`GET /api/cactus/${id}:`, err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  CACTUS — CREATE  (images → Vercel Blob)
+// ════════════════════════════════════════════════════════════
+app.post('/api/cactus', adminOnly, async (req, res) => {
+  // Use a temp dir — we stream directly to Blob, no need to keep files
+  const tmpDir = path.join(__dirname, 'tmp_uploads');
+  await fs.mkdir(tmpDir, { recursive: true });
+
+  const form = formidable({
+    multiples:    true,
+    keepExtensions: true,
+    uploadDir:    tmpDir,
+    maxFileSize:  10 * 1024 * 1024, // 10 MB per file
+    maxFiles:     5,
+  });
+
+  form.parse(req, async (err, fields, files) => {
+    if (err) return res.status(400).json({ error: err.message });
+
+    const str          = f => (Array.isArray(f) ? f[0] : f) ?? '';
+    const name         = str(fields.name)?.trim();
+    const description  = str(fields.description)?.trim();
+    const categoryId   = parseInt(str(fields.categoryId));
+    const basePrice    = parseFloat(str(fields.basePrice));
+    const forAuction   = str(fields.forAuction) === 'true';
+    const startPrice   = parseFloat(str(fields.startPrice)   || '0');
+    const bidIncrement = parseFloat(str(fields.bidIncrement) || '2.5');
+    const auctionHours = parseFloat(str(fields.auctionHours) || '48');
+    const videoUrl     = str(fields.videoUrl)?.trim();
+
+    if (!name || isNaN(categoryId) || isNaN(basePrice))
+      return res.status(400).json({ error: 'name, categoryId and basePrice are required' });
+
+    const imageFiles = Array.isArray(files.images)
+      ? files.images
+      : [files.images].filter(Boolean);
+
+    console.log(`📸 Creating cactus "${name}" with ${imageFiles.length} image(s) → Vercel Blob`);
+
+    const client = await pool.connect();
+    const uploadedUrls = []; // track so we can clean up on DB failure
+    try {
+      await client.query('BEGIN');
+
+      const { rows } = await client.query(
+        `INSERT INTO cactus (name, description, category_id, base_price) VALUES ($1,$2,$3,$4) RETURNING id`,
+        [name, description || null, categoryId, basePrice],
+      );
+      const cactusId = rows[0].id;
+
+      for (let i = 0; i < imageFiles.length; i++) {
+        const file = imageFiles[i];
+        if (!file || file.size === 0) continue;
+
+        const blobUrl = await uploadToBlob(file);
+        uploadedUrls.push(blobUrl);
+
+        await client.query(
+          `INSERT INTO media (cactus_id, type, url, sort_order) VALUES ($1,'Image',$2,$3)`,
+          [cactusId, blobUrl, i],
+        );
+        // Clean up temp file
+        await fs.unlink(file.filepath).catch(() => {});
+      }
+
+      if (videoUrl) {
+        await client.query(
+          `INSERT INTO media (cactus_id, type, url, sort_order) VALUES ($1,'Video',$2,0)`,
+          [cactusId, videoUrl],
+        );
+      }
+
+      if (forAuction) {
+        const endsAt = new Date(Date.now() + auctionHours * 3_600_000);
+        await client.query(
+          `INSERT INTO auction (cactus_id, start_price, current_price, bid_increment, ends_at, is_active)
+           VALUES ($1,$2,$3,$4,$5,true)`,
+          [cactusId, startPrice || basePrice, startPrice || basePrice, bidIncrement, endsAt],
+        );
+      }
+
+      await client.query('COMMIT');
+      console.log(`✅ Cactus #${cactusId} "${name}" created with ${uploadedUrls.length} blob image(s)`);
+      res.status(201).json({ id: cactusId, success: true });
+    } catch (dbErr) {
+      await client.query('ROLLBACK');
+      // Clean up any blobs that were already uploaded
+      await Promise.all(uploadedUrls.map(deleteFromBlob));
+      console.error('POST /api/cactus:', dbErr.message);
+      res.status(500).json({ error: dbErr.message });
+    } finally {
+      client.release();
+    }
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  CACTUS — UPDATE  (new images → Vercel Blob; old ones kept)
+// ════════════════════════════════════════════════════════════
+app.put('/api/cactus/:id', adminOnly, async (req, res) => {
+  const id    = parseInt(req.params.id);
+  const tmpDir = path.join(__dirname, 'tmp_uploads');
+  await fs.mkdir(tmpDir, { recursive: true });
+
+  const form = formidable({
+    multiples:    true,
+    keepExtensions: true,
+    uploadDir:    tmpDir,
+    maxFileSize:  10 * 1024 * 1024,
+  });
+
+  form.parse(req, async (err, fields, files) => {
+    if (err) return res.status(400).json({ error: err.message });
+
+    const str         = f => (Array.isArray(f) ? f[0] : f) ?? '';
+    const name        = str(fields.name)?.trim();
+    const description = str(fields.description)?.trim();
+    const categoryId  = parseInt(str(fields.categoryId));
+    const basePrice   = parseFloat(str(fields.basePrice));
+
+    if (!name || isNaN(categoryId) || isNaN(basePrice))
+      return res.status(400).json({ error: 'name, categoryId and basePrice are required' });
+
+    // If replaceImages=true the admin wants to swap ALL images; otherwise append
+    const replaceImages = str(fields.replaceImages) === 'true';
+
+    const imageFiles = Array.isArray(files.images)
+      ? files.images.filter(f => f?.size > 0)
+      : [files.images].filter(f => f?.size > 0);
+
+    const client = await pool.connect();
+    const uploadedUrls = [];
+    try {
+      await client.query('BEGIN');
+
+      const result = await client.query(
+        `UPDATE cactus SET name=$1, description=$2, category_id=$3, base_price=$4, updated_at=NOW() WHERE id=$5`,
+        [name, description || null, categoryId, basePrice, id],
+      );
+      if (!result.rowCount) throw new Error(`Cactus ${id} not found`);
+
+      if (imageFiles.length > 0) {
+        let oldUrls = [];
+        if (replaceImages) {
+          // Fetch existing blob URLs so we can delete them after commit
+          const existing = await client.query(
+            `SELECT url FROM media WHERE cactus_id=$1 AND type='Image'`, [id],
+          );
+          oldUrls = existing.rows.map(r => r.url);
+          await client.query(`DELETE FROM media WHERE cactus_id=$1 AND type='Image'`, [id]);
+        }
+
+        // Upload new images
+        for (let i = 0; i < imageFiles.length; i++) {
+          const file = imageFiles[i];
+          const blobUrl = await uploadToBlob(file);
+          uploadedUrls.push(blobUrl);
+
+          const { rows } = await client.query(
+            `SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM media WHERE cactus_id=$1`, [id],
+          );
+          await client.query(
+            `INSERT INTO media (cactus_id, type, url, sort_order) VALUES ($1,'Image',$2,$3)`,
+            [id, blobUrl, rows[0].next + i],
+          );
+          await fs.unlink(file.filepath).catch(() => {});
+        }
+
+        await client.query('COMMIT');
+
+        // Delete old blobs AFTER successful commit
+        if (replaceImages) {
+          await Promise.all(oldUrls.map(deleteFromBlob));
+        }
+      } else {
+        await client.query('COMMIT');
+      }
+
+      console.log(`✅ Cactus #${id} updated — ${uploadedUrls.length} new blob image(s)`);
+      res.json({ message: 'Updated successfully' });
+    } catch (dbErr) {
+      await client.query('ROLLBACK');
+      await Promise.all(uploadedUrls.map(deleteFromBlob));
+      console.error('PUT /api/cactus:', dbErr.message);
+      res.status(500).json({ error: dbErr.message });
+    } finally {
+      client.release();
+    }
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  CACTUS — DELETE  (also removes blobs)
+// ════════════════════════════════════════════════════════════
+app.delete('/api/cactus/:id', adminOnly, async (req, res) => {
+  const id     = parseInt(req.params.id);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    // Fetch image URLs before deleting so we can clean up blobs
+    const mediaRes = await client.query(
+      `SELECT url FROM media WHERE cactus_id=$1 AND type='Image'`, [id],
+    );
+    const imageUrls = mediaRes.rows.map(r => r.url);
+
+    await client.query(`DELETE FROM bid     WHERE auction_id IN (SELECT id FROM auction WHERE cactus_id=$1)`, [id]);
+    await client.query(`DELETE FROM auction WHERE cactus_id=$1`, [id]);
+    await client.query(`DELETE FROM media   WHERE cactus_id=$1`, [id]);
+    const r = await client.query(`DELETE FROM cactus WHERE id=$1`, [id]);
+    if (!r.rowCount) throw new Error('Not found');
+
+    await client.query('COMMIT');
+
+    // Delete blobs AFTER successful DB commit
+    await Promise.all(imageUrls.map(deleteFromBlob));
+
+    console.log(`🗑️  Cactus #${id} deleted — ${imageUrls.length} blob(s) removed`);
+    res.json({ message: 'Deleted successfully' });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  ADMIN STATS
+// ════════════════════════════════════════════════════════════
+app.get('/api/admin/stats', adminOnly, async (req, res) => {
+  try {
+    const [species, auctions, bids, bidders, revenue, weekly] = await Promise.all([
+      pool.query(`SELECT COUNT(*)::int AS count FROM cactus`),
+      pool.query(`SELECT COUNT(*)::int AS count FROM auction WHERE is_active=true AND ends_at>NOW()`),
+      pool.query(`SELECT COUNT(*)::int AS count, COALESCE(SUM(amount),0)::float AS total FROM bid WHERE placed_at>=NOW()-INTERVAL '24 hours'`),
+      pool.query(`SELECT COUNT(DISTINCT user_id)::int AS count FROM bid`),
+      pool.query(`SELECT COALESCE(SUM(current_price),0)::float AS total FROM auction WHERE is_active=false`),
+      pool.query(`SELECT TO_CHAR(DATE_TRUNC('day',placed_at),'Dy') AS day, COALESCE(SUM(amount),0)::float AS revenue, COUNT(*)::int AS bid_count FROM bid WHERE placed_at>=NOW()-INTERVAL '7 days' GROUP BY DATE_TRUNC('day',placed_at) ORDER BY DATE_TRUNC('day',placed_at) ASC`),
+    ]);
+    const weekMap = {};
+    for (const row of weekly.rows) weekMap[row.day] = row;
+    const weeklyChart = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => ({
+      day: d, revenue: parseFloat(weekMap[d]?.revenue ?? 0), bidCount: parseInt(weekMap[d]?.bid_count ?? 0),
+    }));
+    res.json({
+      totalSpecies:   species.rows[0].count,
+      liveAuctions:   auctions.rows[0].count,
+      bidsToday:      bids.rows[0].count,
+      bidsTodayValue: bids.rows[0].total,
+      uniqueBidders:  bidders.rows[0].count,
+      totalRevenue:   revenue.rows[0].total,
+      weeklyChart,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  AUCTIONS — GET ALL ACTIVE
+// ════════════════════════════════════════════════════════════
+app.get('/api/auctions/active', async (req, res) => {
+  try {
+    const { rows } = await pool.query(`
+      SELECT
+        c.id                AS "cactusId",
+        c.name              AS "cactusName",
+        c.description       AS "description",
+        cat.name            AS "categoryName",
+        c.base_price::float AS "basePrice",
+        (SELECT url FROM media WHERE cactus_id = c.id AND type = 'Image'
+         ORDER BY sort_order ASC NULLS LAST LIMIT 1) AS "thumbnailUrl",
+        a.id                          AS "auctionId",
+        a.start_price::float          AS "startPrice",
+        a.current_price::float        AS "currentPrice",
+        a.bid_increment::float        AS "bidIncrement",
+        a.ends_at                     AS "endsAt",
+        a.is_active                   AS "isActive",
+        (SELECT COUNT(*)::int FROM bid WHERE auction_id = a.id) AS "totalBids"
+      FROM auction a
+      JOIN cactus c ON c.id = a.cactus_id
+      LEFT JOIN categories cat ON cat.id = c.category_id
+      WHERE a.is_active = true AND a.ends_at > NOW()
+      ORDER BY a.ends_at ASC
+    `);
+    console.log(`GET /api/auctions/active → ${rows.length} active auctions`);
+    res.json(rows);
+  } catch (err) {
+    console.error('GET /api/auctions/active:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  AUCTION — GET SINGLE
+// ════════════════════════════════════════════════════════════
+app.get('/api/auction/:cactusId', async (req, res) => {
+  const cactusId = parseInt(req.params.cactusId);
+  try {
+    const result = await pool.query(
+      `SELECT a.id, a.cactus_id AS "cactusId", a.start_price::float AS "startPrice",
+              a.current_price::float AS "currentPrice", a.bid_increment::float AS "bidIncrement",
+              a.ends_at AS "endsAt", a.is_active AS "isActive",
+              (SELECT COUNT(*)::int FROM bid WHERE auction_id=a.id) AS "totalBids"
+       FROM auction a WHERE a.cactus_id=$1 AND a.is_active=true AND a.ends_at>NOW() ORDER BY a.id DESC LIMIT 1`,
+      [cactusId],
+    );
+    if (!result.rows.length) return res.status(404).json({ error: 'No active auction' });
+    res.json(result.rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  AUCTION — BID  (protected)
+// ════════════════════════════════════════════════════════════
+app.post('/api/auction/bid', authenticate, async (req, res) => {
+  const { cactusId, amount } = req.body ?? {};
+  const bidAmount = parseFloat(amount);
+  if (!cactusId || isNaN(bidAmount) || bidAmount <= 0)
+    return res.status(400).json({ error: 'cactusId and amount are required' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const aucResult = await client.query(
+      `SELECT id, current_price AS "currentPrice", ends_at AS "endsAt"
+       FROM auction WHERE cactus_id=$1 AND is_active=true FOR UPDATE`,
+      [cactusId],
+    );
+    if (!aucResult.rows.length) throw new Error('No active auction');
+    const auc = aucResult.rows[0];
+    if (new Date(auc.endsAt) <= new Date()) throw new Error('Auction has ended');
+    if (bidAmount <= parseFloat(auc.currentPrice))
+      throw new Error(`Bid must exceed $${parseFloat(auc.currentPrice).toFixed(2)}`);
+
+    const bidResult = await client.query(
+      `INSERT INTO bid (auction_id, user_id, amount, placed_at)
+       VALUES ($1,$2,$3,NOW()) RETURNING id, amount::float, placed_at AS "placedAt"`,
+      [auc.id, req.userId, bidAmount],
+    );
+    await client.query(`UPDATE auction SET current_price=$1, updated_at=NOW() WHERE id=$2`, [bidAmount, auc.id]);
+    await client.query('COMMIT');
+    console.log(`✅ Bid $${bidAmount} placed by ${req.userId} on cactus #${cactusId}`);
+
+    const userRes = await pool.query('SELECT username FROM users WHERE id=$1', [req.userId]);
+    res.status(201).json({ ...bidResult.rows[0], username: userRes.rows[0]?.username ?? req.userId });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('POST /api/auction/bid:', err.message);
+    res.status(400).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  BID HISTORY
+// ════════════════════════════════════════════════════════════
+app.get('/api/auction/history/:cactusId', async (req, res) => {
+  const cactusId = parseInt(req.params.cactusId);
+  try {
+    const result = await pool.query(
+      `SELECT b.id, COALESCE(u.username, b.user_id::text) AS username,
+              b.amount::float AS amount, b.placed_at AS "placedAt"
+       FROM bid b JOIN auction a ON a.id=b.auction_id LEFT JOIN users u ON u.id=b.user_id
+       WHERE a.cactus_id=$1 ORDER BY b.placed_at DESC LIMIT 50`,
+      [cactusId],
+    );
+    res.json(result.rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  CART — GET  (protected)
+// ════════════════════════════════════════════════════════════
+app.get('/api/cart', authenticate, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT ci.id, ci.quantity, c.id AS "cactusId", c.name, c.description,
+              c.base_price::float AS "price", cat.name AS "categoryName",
+              (SELECT url FROM media WHERE cactus_id=c.id AND type='Image' ORDER BY sort_order ASC NULLS LAST LIMIT 1) AS "thumbnailUrl"
+       FROM cart_items ci JOIN cactus c ON c.id=ci.cactus_id JOIN categories cat ON cat.id=c.category_id
+       WHERE ci.user_id=$1 ORDER BY ci.added_at DESC`,
+      [req.userId],
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  CART — ADD  (protected)
+// ════════════════════════════════════════════════════════════
+app.post('/api/cart', authenticate, async (req, res) => {
+  const { cactusId, quantity = 1 } = req.body ?? {};
+  if (!cactusId) return res.status(400).json({ error: 'cactusId is required' });
+  try {
+    const { rows } = await pool.query(
+      `INSERT INTO cart_items (user_id, cactus_id, quantity) VALUES ($1,$2,$3)
+       ON CONFLICT (user_id, cactus_id) DO UPDATE SET quantity=cart_items.quantity+EXCLUDED.quantity, added_at=NOW()
+       RETURNING id, quantity`,
+      [req.userId, cactusId, quantity],
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  CART — UPDATE QTY  (protected)
+// ════════════════════════════════════════════════════════════
+app.put('/api/cart/:cactusId', authenticate, async (req, res) => {
+  const cactusId = parseInt(req.params.cactusId);
+  const { quantity } = req.body ?? {};
+  if (!quantity || quantity < 1) return res.status(400).json({ error: 'quantity >= 1 required' });
+  try {
+    await pool.query(
+      `UPDATE cart_items SET quantity=$1 WHERE user_id=$2 AND cactus_id=$3`,
+      [quantity, req.userId, cactusId],
+    );
+    res.json({ message: 'Updated' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  CART — REMOVE ITEM  (protected)
+// ════════════════════════════════════════════════════════════
+app.delete('/api/cart/:cactusId', authenticate, async (req, res) => {
+  const cactusId = parseInt(req.params.cactusId);
+  try {
+    await pool.query(`DELETE FROM cart_items WHERE user_id=$1 AND cactus_id=$2`, [req.userId, cactusId]);
+    res.json({ message: 'Removed' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  CART — CLEAR  (protected)
+// ════════════════════════════════════════════════════════════
+app.delete('/api/cart', authenticate, async (req, res) => {
+  try {
+    await pool.query(`DELETE FROM cart_items WHERE user_id=$1`, [req.userId]);
+    res.json({ message: 'Cart cleared' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  ORDERS — CREATE  (protected)
+// ════════════════════════════════════════════════════════════
+// Prices, shipping and tax are ALWAYS computed here from the database.
+// Anything price-related sent by the browser is ignored, so a user cannot
+// edit the request and pay less.
+app.post('/api/orders', authenticate, async (req, res) => {
+  const { items, address, paymentMethod, transactionId } = req.body ?? {};
+
+  console.log(`📦 POST /api/orders — user: ${req.userId}, items: ${items?.length}`);
+
+  if (!Array.isArray(items) || !items.length)
+    return res.status(400).json({ error: 'items array is required' });
+  if (!address || typeof address !== 'object')
+    return res.status(400).json({ error: 'address is required' });
+  if (!PAYMENT_METHODS.includes(paymentMethod))
+    return res.status(400).json({ error: `paymentMethod must be one of: ${PAYMENT_METHODS.join(', ')}` });
+
+  const missing = ['firstName', 'lastName', 'email', 'line1', 'city', 'state', 'zip']
+    .filter(k => !String(address[k] ?? '').trim());
+  if (missing.length)
+    return res.status(400).json({ error: `Missing address fields: ${missing.join(', ')}` });
+  if (!EMAIL_RE.test(String(address.email).trim()))
+    return res.status(400).json({ error: 'Invalid email address' });
+
+  // Merge duplicate lines and validate quantities
+  const qtyById = new Map();
+  for (const it of items) {
+    const id  = Number(it?.cactusId);
+    const qty = Number(it?.quantity);
+    if (!Number.isInteger(id) || !Number.isInteger(qty) || qty < 1 || qty > 99)
+      return res.status(400).json({ error: 'Each item needs a valid cactusId and a quantity between 1 and 99' });
+    qtyById.set(id, (qtyById.get(id) ?? 0) + qty);
+  }
+
+  // Google Pay (UPI) orders are verified by an admin using the transaction ID (UTR)
+  const txId = typeof transactionId === 'string' ? transactionId.trim().slice(0, 100) : '';
+  if (paymentMethod === 'googlepay' && !txId)
+    return res.status(400).json({ error: 'Google Pay orders need the UPI transaction ID (UTR)' });
+
+  const needsVerification = paymentMethod === 'googlepay';
+  const orderStatus       = needsVerification ? 'pending' : 'confirmed';
+  const paymentStatus     = needsVerification ? 'pending_verification' : 'paid';
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const ids = [...qtyById.keys()];
+    const { rows: priced } = await client.query(
+      'SELECT id, base_price FROM cactus WHERE id = ANY($1::int[])',
+      [ids],
+    );
+    if (priced.length !== ids.length)
+      throw httpError(400, 'One or more items in your cart no longer exist');
+
+    // Work in whole cents to avoid floating-point rounding errors
+    const priceCents    = new Map(priced.map(r => [r.id, Math.round(parseFloat(r.base_price) * 100)]));
+    const subtotalCents = ids.reduce((sum, id) => sum + priceCents.get(id) * qtyById.get(id), 0);
+    const shippingCents = subtotalCents >= SHIPPING_THRESHOLD_CENTS ? 0 : SHIPPING_COST_CENTS;
+    const taxCents      = Math.round(subtotalCents * TAX_RATE);
+    const totalCents    = subtotalCents + shippingCents + taxCents;
+    const dollars       = c => (c / 100).toFixed(2);
+
+    const { rows } = await client.query(
+      `INSERT INTO orders
+         (user_id, status, payment_status, transaction_id,
+          subtotal, shipping, tax, total, payment_method,
+          first_name, last_name, email, phone,
+          address_line1, address_line2, city, state, zip, country)
+       VALUES ($1,$2,$3,$4, $5,$6,$7,$8,$9, $10,$11,$12,$13, $14,$15,$16,$17,$18,$19)
+       RETURNING id`,
+      [
+        req.userId, orderStatus, paymentStatus, txId || null,
+        dollars(subtotalCents), dollars(shippingCents), dollars(taxCents), dollars(totalCents), paymentMethod,
+        String(address.firstName).trim(), String(address.lastName).trim(),
+        String(address.email).trim().toLowerCase(), String(address.phone ?? '').trim() || null,
+        String(address.line1).trim(), String(address.line2 ?? '').trim() || null,
+        String(address.city).trim(), String(address.state).trim(), String(address.zip).trim(),
+        String(address.country ?? 'US').trim().slice(0, 10) || 'US',
+      ],
+    );
+
+    const orderId = rows[0].id;
+    for (const id of ids) {
+      await client.query(
+        'INSERT INTO order_items (order_id, cactus_id, quantity, unit_price) VALUES ($1,$2,$3,$4)',
+        [orderId, id, qtyById.get(id), dollars(priceCents.get(id))],
+      );
+    }
+
+    await client.query('COMMIT');
+    const orderNumber = formatOrderNumber(orderId);
+    console.log(`🎉 Order ${orderNumber} saved — ${ids.length} items — total $${dollars(totalCents)}`);
+    res.status(201).json({
+      id: orderId, orderNumber, status: orderStatus, paymentStatus,
+      subtotal: centsToNumber(subtotalCents), shipping: centsToNumber(shippingCents),
+      tax: centsToNumber(taxCents), total: centsToNumber(totalCents),
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('❌ POST /api/orders error:', err.message);
+    res.status(err.status ?? 500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  ORDERS — GET ONE  (owner or admin)
+//  Used by the order-confirmation page, so it survives a refresh.
+// ════════════════════════════════════════════════════════════
+app.get('/api/orders/:id', authenticate, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid order id' });
+  try {
+    const { rows } = await pool.query('SELECT * FROM orders WHERE id=$1', [id]);
+    const o = rows[0];
+    // Answer 404 (not 403) for other people's orders so ids can't be probed
+    if (!o || (o.user_id !== req.userId && (await getRole(req.userId)) !== 'admin'))
+      return res.status(404).json({ error: 'Order not found' });
+
+    const items = await pool.query(
+      `SELECT oi.cactus_id AS "cactusId", c.name, oi.quantity, oi.unit_price::float AS "unitPrice",
+              (SELECT url FROM media WHERE cactus_id=c.id AND type='Image' ORDER BY sort_order ASC NULLS LAST LIMIT 1) AS "thumbnailUrl"
+       FROM order_items oi JOIN cactus c ON c.id=oi.cactus_id
+       WHERE oi.order_id=$1 ORDER BY oi.id`,
+      [id],
+    );
+    res.json({
+      id: o.id,
+      orderNumber:   formatOrderNumber(o.id),
+      status:        o.status,
+      paymentStatus: o.payment_status,
+      paymentMethod: o.payment_method,
+      transactionId: o.transaction_id,
+      rejectionNote: o.rejection_note,
+      subtotal: parseFloat(o.subtotal), shipping: parseFloat(o.shipping),
+      tax:      parseFloat(o.tax),      total:    parseFloat(o.total),
+      createdAt: o.created_at,
+      address: {
+        firstName: o.first_name, lastName: o.last_name, email: o.email, phone: o.phone,
+        line1: o.address_line1, line2: o.address_line2,
+        city: o.city, state: o.state, zip: o.zip, country: o.country,
+      },
+      items: items.rows,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  ORDERS — GET USER ORDERS  (protected)
+// ════════════════════════════════════════════════════════════
+app.get('/api/orders', authenticate, async (req, res) => {
+  try {
+    const ordersResult = await pool.query(
+      `SELECT o.id, o.status, o.status AS "orderStatus", o.payment_status AS "paymentStatus",
+              o.transaction_id AS "transactionId", o.rejection_note AS "rejectionNote",
+              o.total::float, o.payment_method AS "paymentMethod", o.created_at AS "createdAt"
+       FROM orders o WHERE o.user_id=$1 ORDER BY o.created_at DESC`,
+      [req.userId],
+    );
+    if (!ordersResult.rows.length) return res.json([]);
+    const orderIds    = ordersResult.rows.map(o => o.id);
+    const itemsResult = await pool.query(
+      `SELECT oi.order_id AS "orderId", oi.quantity, oi.unit_price::float AS "unitPrice",
+              c.name, c.id AS "cactusId",
+              (SELECT url FROM media WHERE cactus_id=c.id AND type='Image' ORDER BY sort_order ASC NULLS LAST LIMIT 1) AS "thumbnailUrl"
+       FROM order_items oi JOIN cactus c ON c.id=oi.cactus_id WHERE oi.order_id=ANY($1)`,
+      [orderIds],
+    );
+    const map = {};
+    for (const item of itemsResult.rows) {
+      if (!map[item.orderId]) map[item.orderId] = [];
+      map[item.orderId].push(item);
+    }
+    res.json(ordersResult.rows.map(o => ({
+      ...o,
+      items:       map[o.id] ?? [],
+      orderNumber: `CM-${String(o.id).padStart(6,'0')}`,
+    })));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  ADMIN — PAYMENT VERIFICATION  (Google Pay / UPI orders)
+// ════════════════════════════════════════════════════════════
+app.get('/api/admin/pending-payments', adminOnly, async (req, res) => {
+  try {
+    const { rows } = await pool.query(`
+      SELECT o.id, o.user_id AS "userId", COALESCE(u.username, o.user_id) AS username, o.email,
+             o.total::float AS total, o.payment_method AS "paymentMethod",
+             o.transaction_id AS "transactionId", o.payment_status AS "paymentStatus",
+             o.status AS "orderStatus", o.created_at AS "createdAt",
+             o.first_name AS "firstName", o.last_name AS "lastName",
+             o.phone, o.city, o.country,
+             (SELECT json_agg(json_build_object('name', c.name, 'quantity', oi.quantity,
+                                                'unitPrice', oi.unit_price::float) ORDER BY oi.id)
+                FROM order_items oi JOIN cactus c ON c.id = oi.cactus_id
+               WHERE oi.order_id = o.id) AS items
+      FROM orders o
+      LEFT JOIN users u ON u.id::text = o.user_id
+      WHERE o.payment_status = 'pending_verification'
+      ORDER BY o.created_at ASC`);
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/admin/payment-audit/:orderId', adminOnly, async (req, res) => {
+  const orderId = Number(req.params.orderId);
+  if (!Number.isInteger(orderId)) return res.status(400).json({ error: 'Invalid order id' });
+  try {
+    const { rows } = await pool.query(
+      `SELECT pa.id, pa.action, pa.note, pa.created_at AS "createdAt",
+              COALESCE(u.username, 'deleted user') AS "adminUsername"
+       FROM payment_audit pa LEFT JOIN users u ON u.id = pa.admin_id
+       WHERE pa.order_id = $1 ORDER BY pa.created_at DESC`,
+      [orderId],
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/verify-payment', adminOnly, async (req, res) => {
+  const { orderId, action } = req.body ?? {};
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 500) : '';
+  if (!Number.isInteger(Number(orderId)))
+    return res.status(400).json({ error: 'orderId is required' });
+  if (!['approved', 'rejected'].includes(action))
+    return res.status(400).json({ error: "action must be 'approved' or 'rejected'" });
+  if (action === 'rejected' && !note)
+    return res.status(400).json({ error: 'A reason is required when rejecting a payment' });
+
+  const client = await pool.connect();
+  let order;
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM orders WHERE id=$1 FOR UPDATE', [Number(orderId)]);
+    order = rows[0];
+    if (!order) throw httpError(404, 'Order not found');
+    if (order.payment_status !== 'pending_verification')
+      throw httpError(409, `This payment was already processed (${order.payment_status})`);
+
+    const approved = action === 'approved';
+    await client.query(
+      `UPDATE orders SET payment_status=$2, status=$3, rejection_note=$4 WHERE id=$1`,
+      [order.id, approved ? 'paid' : 'rejected', approved ? 'confirmed' : 'payment_failed', approved ? null : note],
+    );
+    await client.query(
+      'INSERT INTO payment_audit (order_id, admin_id, action, note) VALUES ($1,$2,$3,$4)',
+      [order.id, req.userId, action, note || null],
+    );
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    return res.status(err.status ?? 500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+
+  console.log(`💳 Order ${formatOrderNumber(order.id)} payment ${action} by ${req.userId}`);
+  res.json({ message: `Payment ${action}`, orderId: order.id });
+
+  // Email/SMS are best-effort: a mail outage must not undo the admin's decision
+  notifyPaymentDecision(order, action, note).catch(err =>
+    console.warn('⚠️  Notification error:', err.message));
+});
+
+// ════════════════════════════════════════════════════════════
+//  START
+// ════════════════════════════════════════════════════════════
+app.listen(PORT, () => {
+  console.log(`🌵 CactusMart API  →  http://localhost:${PORT}`);
+  console.log(`📁 Static files    →  ${PUBLIC_DIR}`);
+  console.log(`☁️  Vercel Blob     →  ${process.env.BLOB_READ_WRITE_TOKEN ? 'ENABLED ✅' : 'NOT SET — using local fallback ⚠️'}`);
+  console.log(`🔑 JWT secret set  →  ${process.env.JWT_SECRET ? 'YES ✅' : 'default dev secret (never use in production!)'}`);
+  console.log(`📧 Notifications   →  email ${notificationStatus().email ? 'ON' : 'off'}, SMS ${notificationStatus().sms ? 'ON' : 'off'}`);
+  console.log(`🔍 Ping test       →  http://localhost:${PORT}/api/ping`);
+});

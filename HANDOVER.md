@@ -1,0 +1,150 @@
+# Taking ownership of CactusMart
+
+You received this project from someone else. This checklist moves the code, the
+secrets and the accounts into **your** control. Work through it top to bottom.
+
+## 0. Where things stand (24 Nov 2026)
+
+- **Code:** this folder. An untouched copy of what you received is in
+  `..\PoojaNew-original-backup` (without `node_modules`). Delete it once step 1 is done.
+- **History:** none. The project came without git, so nothing records who changed what.
+- **Secrets (`backend/.env`):**
+  - The database URL points at `localhost`, a PostgreSQL on your own machine.
+  - `JWT_SECRET` holds a value the previous developer chose. Replace it (step 2).
+  - Blob storage, email and SMS are empty. The email/SMS values were placeholders and
+    have been blanked.
+- **Deployments:** nothing in the code points at a live server, domain or hosted
+  database. Ask the previous developer whether one exists (step 5).
+
+## 1. Put the code under your own version control
+
+Set your identity once per computer (use your own name and email):
+
+```powershell
+git config --global user.name "Your Name"
+```
+```powershell
+git config --global user.email "you@example.com"
+```
+
+Then create the repository and the first commit:
+
+```powershell
+git init
+```
+```powershell
+git add .
+```
+```powershell
+git status
+```
+
+Check that **no `.env` file** appears in that list. `.gitignore` already excludes them.
+
+```powershell
+git commit -m "Initial commit: CactusMart as received, with security fixes and Next.js frontend"
+```
+
+Create a **private** repository on GitHub (github.com → New repository, no README),
+then connect and push it (replace the URL with yours):
+
+```powershell
+git branch -M main
+```
+```powershell
+git remote add origin https://github.com/YOUR-USERNAME/cactusmart.git
+```
+```powershell
+git push -u origin main
+```
+
+From now on, every change you make is recorded and backed up.
+
+## 2. Replace every secret that came with the project
+
+Assume anything the previous developer had access to may still be known to them.
+
+1. **JWT secret.** Generate a new one, then paste it into `backend/.env` as `JWT_SECRET=…`.
+   This logs every user out once; that is expected.
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+   ```
+2. **Database password.** Use your own PostgreSQL user and password in `POSTGRES_URL`.
+3. **Any key or token they send you** (Vercel, Gmail, Twilio, payment provider): don't
+   reuse it. Create your own (step 4) and ask them to revoke theirs.
+
+## 3. Make yourself the only admin
+
+Register an account in the app, then:
+
+```powershell
+npm --prefix backend run make-admin -- you@example.com
+```
+
+List who else is an admin, and demote anyone who shouldn't be:
+
+```powershell
+psql -U postgres -d cactusmart -c "SELECT username, email FROM users WHERE role = 'admin';"
+```
+```powershell
+npm --prefix backend run make-admin -- someone@example.com --revoke
+```
+
+## 4. Accounts to create in your own name (only as you need them)
+
+| Service | What it's for | When |
+|---------|---------------|------|
+| GitHub (private repo) | Code backup and history | Now |
+| Hosted PostgreSQL (Neon, Supabase, Railway…) | Production database | When going live |
+| Backend hosting (Render, Railway, Fly.io, a VPS) | Runs the Express API | When going live |
+| Vercel | Runs the Next.js frontend, plus Blob storage for images | When going live |
+| Payment gateway (Razorpay, Stripe…) | Real card/UPI payments | Before taking real money |
+| SMTP (Gmail App Password, Brevo, Resend…) | Payment emails | Optional |
+| Twilio | Payment SMS | Optional |
+| Domain registrar | Your own web address | Optional |
+
+## 5. Questions to ask the previous developer (in writing)
+
+- Is there a **live or deployed** version anywhere? What's the URL and which account hosts it?
+- Is there a **hosted database with real customer data**? If so, get an export
+  (`pg_dump`), then have them delete their copy.
+- Are any **accounts in their name**: domain, email, Vercel, Twilio, a UPI/Google Pay
+  merchant ID, GitHub repos? Have them transfer each one to you or close it.
+- Did they share the `.env` secrets anywhere? Assume yes; step 2 covers it.
+- Will they confirm in writing that the code is now **yours to use, change and sell**?
+  This matters if CactusMart is a business.
+
+## 6. Before taking real orders (known gaps)
+
+These are not bugs introduced by the recent changes. They are features the project
+doesn't have yet:
+
+- **Card payments are fake.** The card form collects numbers in the browser and charges
+  nothing. Replace it with a hosted checkout (Razorpay/Stripe) before going live. Never
+  handle raw card numbers yourself (PCI-DSS rules).
+- **PayPal and Apple Pay aren't connected.** Orders paid with them are marked paid
+  without any payment.
+- **Google Pay is manual.** The customer pays your UPI ID and types in the transaction
+  ID; an admin approves it in the Admin Dashboard. Add your real UPI ID or QR code to
+  the checkout text in `frontend/src/views/CheckoutPage.tsx`.
+- **No login rate limit**, password reset or email verification.
+- **Error responses include raw database messages.** Hide them in production.
+- **Auctions:** the server only checks that a bid beats the current price, not the bid
+  increment. Auctions never "close" or create an order for the winner.
+- **Order confirmation** promises a receipt email, but none is sent for orders.
+- **Seed data** uses hot-linked Unsplash photos and a placeholder YouTube embed on
+  "Golden Barrel" (`database/cactusmart-db.sql`, a well-known prank video). Replace them
+  with your own media.
+- **No automated tests** are in the repo.
+
+## 7. Going live (outline)
+
+1. Create a hosted PostgreSQL database. Run the migrations from README.md against it
+   (`psql "<your hosted URL>" -f database/…`).
+2. Deploy `backend/` and set these environment variables: `POSTGRES_URL`, `JWT_SECRET`,
+   `NODE_ENV=production`, `BLOB_READ_WRITE_TOKEN`. Most hosts wipe local disk, so
+   uploads need Blob or another file store.
+3. Deploy `frontend/` to Vercel (root directory `frontend`) with
+   `BACKEND_URL=https://<your-backend-address>`.
+4. Run `make-admin` against the production database, with `POSTGRES_URL` pointing at it.
+5. Turn on automatic daily backups for the database.

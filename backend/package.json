@@ -1,0 +1,29 @@
+{
+  "name": "cactusmart-backend",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node --watch server.js",
+    "start": "node server.js",
+    "make-admin": "node scripts/make-admin.js"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.9.0",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "formidable": "^3.5.1",
+    "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^10.6.1",
+    "pg": "^8.12.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "overrides": {
+    "zod": "^4.6.6"
+  }
+}
