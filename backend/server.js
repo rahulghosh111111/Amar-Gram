@@ -52,6 +52,16 @@ const SHIPPING_COST_CENTS      = Math.round(SHIPPING_FEE * 100);
 // 'googlepay' = manual UPI transfer; the customer enters the UTR and an admin verifies it
 const PAYMENT_METHODS          = ['razorpay', 'googlepay'];
 const EMAIL_RE                 = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Shop's UPI ID for manual UPI payments (e.g. cactusmart@okaxis). Shared with the
+// website and the mobile app through GET /api/config, so it is set in ONE place.
+const UPI_ID = (() => {
+  const v = (process.env.UPI_ID ?? '').trim();
+  if (v && !/^[\w.-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,64}$/.test(v)) {
+    console.warn(`⚠️  UPI_ID "${v}" doesn't look like a UPI ID (name@bank), so it is ignored.`);
+    return null;
+  }
+  return v || null;
+})();
 
 // ── Razorpay (https://razorpay.com/docs/api) ──
 const RAZORPAY_KEY_ID          = (process.env.RAZORPAY_KEY_ID ?? '').trim();
@@ -1034,6 +1044,7 @@ app.get('/api/config', (req, res) => {
     taxRate:          TAX_RATE,
     onlinePayments:   razorpayEnabled(),
     razorpayKeyId:    razorpayEnabled() ? RAZORPAY_KEY_ID : null,
+    upiId:            UPI_ID,   // for manual UPI payments; null when not set
   });
 });
 
@@ -1413,5 +1424,6 @@ app.listen(PORT, () => {
   console.log(`📧 Notifications   →  email ${notificationStatus().email ? 'ON' : 'off'}, SMS ${notificationStatus().sms ? 'ON' : 'off'}`);
   console.log(`💳 Razorpay        →  ${razorpayEnabled() ? `ON (${RAZORPAY_KEY_ID.startsWith('rzp_live_') ? 'LIVE keys' : 'test keys'})` : 'NOT SET — online payments disabled ⚠️'}${razorpayEnabled() && !RAZORPAY_WEBHOOK_SECRET ? ', webhook secret missing' : ''}`);
   console.log(`🧾 Pricing         →  free shipping from ₹${SHIPPING_FREE_FROM}, else ₹${SHIPPING_FEE}; tax ${TAX_RATE * 100}%`);
+  console.log(`🏦 Manual UPI      →  ${UPI_ID ? `ON (${UPI_ID})` : 'no UPI_ID set'}`);
   console.log(`🔍 Ping test       →  http://localhost:${PORT}/api/ping`);
 });

@@ -54,6 +54,17 @@ PoojaNew/
 
 ## Run it locally (Windows / PowerShell)
 
+**Day to day:** from the `PoojaNew` folder, run one command. It starts the private database,
+the backend (port 3000) and the website (port 5173) together; open http://localhost:5173.
+`Ctrl+C` stops the backend and website.
+
+```powershell
+npm run dev
+```
+
+**First time on a new computer:** `npm run setup` installs everything, creates the private
+database and loads the tables. The steps below explain each part.
+
 Prerequisites: **Node.js 20.9+** and **PostgreSQL 14+** with `psql` on your PATH.
 
 **1. Database.**
@@ -126,6 +137,10 @@ npm --prefix backend run make-admin -- you@example.com
 
 | Where    | Command                          | What it does |
 |----------|----------------------------------|--------------|
+| PoojaNew | `npm run dev`                    | Database + backend + website together, in one window |
+| PoojaNew | `npm run setup`                  | First-time setup: install, create private database, load tables |
+| PoojaNew | `npm run db:start` / `db:stop`   | Start/stop the private database (port 5433) |
+| PoojaNew | `npm run make-admin -- <email>`  | Promote a user to admin |
 | backend  | `npm run dev`                    | API with auto-restart on file changes (port 3000) |
 | backend  | `npm start`                      | API for production |
 | backend  | `npm run make-admin -- <email>`  | Promote a user (`--revoke` to demote) |
