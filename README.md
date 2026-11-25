@@ -56,7 +56,36 @@ PoojaNew/
 
 Prerequisites: **Node.js 20.9+** and **PostgreSQL 14+** with `psql` on your PATH.
 
-**1. Database.** Create it as UTF-8, then apply the schema and migrations in this order:
+**1. Database.**
+
+*Option A: private database for this project (no admin rights or PostgreSQL password needed).*
+This uses the PostgreSQL programs you installed, keeps the data in `.localdb/` (ignored by
+git), runs on port **5433**, and writes a generated password into `backend/.env` for you:
+
+```powershell
+npm --prefix backend run db:init
+```
+
+It isn't a Windows service, so **after restarting the computer, start it again** before the backend:
+
+```powershell
+npm --prefix backend run db:start
+```
+
+(`db:stop` stops it, and `db:status` shows whether it's running.) Then load the tables with
+`setup-db` below.
+
+*Option B: the system-wide PostgreSQL service on port 5432.* Put your PostgreSQL password into
+`POSTGRES_URL` in `backend/.env`.
+
+Either way, then run the setup script. It creates the database (UTF-8) and applies every migration. Run it
+again any time a new migration file is added; it only applies what's new.
+
+```powershell
+npm --prefix backend install; npm --prefix backend run setup-db
+```
+
+Or do it by hand with `psql`: create the database as UTF-8, then apply the schema and migrations in this order:
 
 ```powershell
 psql -U postgres -c "CREATE DATABASE cactusmart ENCODING 'UTF8' TEMPLATE template0;"

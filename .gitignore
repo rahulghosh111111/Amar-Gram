@@ -21,3 +21,6 @@ backend/tmp_uploads/
 Thumbs.db
 .vscode/
 .idea/
+
+# Private local PostgreSQL (npm --prefix backend run db:init) — contains the database
+.localdb/

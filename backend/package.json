@@ -6,7 +6,12 @@
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
-    "make-admin": "node scripts/make-admin.js"
+    "make-admin": "node scripts/make-admin.js",
+    "setup-db": "node scripts/setup-db.js",
+    "db:init": "node scripts/localdb.js init",
+    "db:start": "node scripts/localdb.js start",
+    "db:stop": "node scripts/localdb.js stop",
+    "db:status": "node scripts/localdb.js status"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",
