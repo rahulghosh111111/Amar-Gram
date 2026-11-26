@@ -1,0 +1,49 @@
+# Render Blueprint: hosts the Pushpayan backend (Express API) on Render.
+#
+# In Render: New → Blueprint → choose this GitHub repo → Render reads this file
+# and asks for the values marked "sync: false" (leave optional ones empty).
+# Full steps: DEPLOY.md
+#
+# The database is NOT created here: use a free Neon PostgreSQL database and paste
+# its connection string as POSTGRES_URL. Every deploy runs `npm run setup-db`,
+# which creates the tables the first time and applies only new migrations later.
+services:
+  - type: web
+    name: pushpayan-api
+    runtime: node
+    plan: free                  # sleeps after 15 min idle; switch to "starter" for always-on
+    region: singapore           # closest Render region to India
+    rootDir: backend
+    buildCommand: npm ci && npm run setup-db
+    startCommand: npm start
+    healthCheckPath: /api/ping
+    autoDeploy: true            # redeploys when you push to GitHub
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true     # Render creates a long random secret
+      # ── You fill these in when creating the Blueprint ──
+      - key: POSTGRES_URL       # required: Neon connection string (postgresql://…?sslmode=require)
+        sync: false
+      - key: FRONTEND_URL       # the website's address on Vercel, e.g. https://pushpayan.vercel.app
+        sync: false
+      - key: UPI_ID             # optional: shop UPI ID for manual payments, e.g. pushpayan@okaxis
+        sync: false
+      - key: RAZORPAY_KEY_ID    # optional: online payments
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: BLOB_READ_WRITE_TOKEN   # recommended: Vercel Blob token, so uploaded product photos survive restarts
+        sync: false
+      # ── Shop rules (₹) ──
+      - key: SHIPPING_FREE_FROM
+        value: "999"
+      - key: SHIPPING_FEE
+        value: "99"
+      - key: TAX_RATE
+        value: "0"
