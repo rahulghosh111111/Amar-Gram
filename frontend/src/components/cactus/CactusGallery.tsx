@@ -11,9 +11,10 @@ import { cn } from '../../utils/cn';
 interface CactusGalleryProps {
   media: MediaItem[];
   name:  string;
+  emoji?: string;   // shown when there are no photos
 }
 
-export function CactusGallery({ media, name }: CactusGalleryProps) {
+export function CactusGallery({ media, name, emoji = '🪴' }: CactusGalleryProps) {
   const images = media.filter((m) => m.type === 'Image');
   const video  = media.find((m)  => m.type === 'Video');
 
@@ -32,7 +33,7 @@ export function CactusGallery({ media, name }: CactusGalleryProps) {
     <div className="flex flex-col gap-2.5">
 
       {/* ── Main image ───────────────────────────────────────── */}
-      <div className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-cactus-50 dark:bg-cactus-950 border border-gray-200 dark:border-gray-700 group">
+      <div className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-forest-50 dark:bg-forest-950 border border-gray-200 dark:border-gray-700 group">
 
         {activeImage && !imgError[activeIndex] ? (
           <img
@@ -44,7 +45,7 @@ export function CactusGallery({ media, name }: CactusGalleryProps) {
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-8xl select-none opacity-30">
-            🌵
+            {emoji}
           </div>
         )}
 
@@ -87,7 +88,7 @@ export function CactusGallery({ media, name }: CactusGalleryProps) {
                 // Each thumb takes equal width in the row
                 'flex-1 aspect-square rounded-lg overflow-hidden border-2 transition-all duration-150 flex-shrink-0',
                 i === activeIndex
-                  ? 'border-cactus-500 ring-2 ring-cactus-300 dark:ring-cactus-700 opacity-100'
+                  ? 'border-forest-500 ring-2 ring-forest-300 dark:ring-forest-700 opacity-100'
                   : 'border-transparent opacity-55 hover:opacity-85 hover:border-gray-300 dark:hover:border-gray-600',
               )}
               aria-label={`View photo ${i + 1}`}
@@ -100,8 +101,8 @@ export function CactusGallery({ media, name }: CactusGalleryProps) {
                   onError={() => setImgError(prev => ({ ...prev, [i]: true }))}
                 />
               ) : (
-                <div className="w-full h-full bg-cactus-50 dark:bg-cactus-950 flex items-center justify-center text-lg opacity-40">
-                  🌵
+                <div className="w-full h-full bg-forest-50 dark:bg-forest-950 flex items-center justify-center text-lg opacity-40">
+                  {emoji}
                 </div>
               )}
             </button>

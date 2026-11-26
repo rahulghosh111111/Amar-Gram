@@ -48,15 +48,15 @@ function StepBar({ current }: { current: Step }) {
           <div className="flex flex-col items-center gap-1.5">
             <div className={cn(
               'w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold border-2 transition-all',
-              i < idx   ? 'bg-cactus-600 border-cactus-600 text-white'
-              : i===idx ? 'bg-white dark:bg-gray-900 border-cactus-600 text-cactus-600'
+              i < idx   ? 'bg-forest-600 border-forest-600 text-white'
+              : i===idx ? 'bg-white dark:bg-gray-900 border-forest-600 text-forest-600'
               :           'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-400',
             )}>
               {i < idx ? '✓' : step.icon}
             </div>
             <span className={cn(
               'text-xs font-medium whitespace-nowrap',
-              i === idx ? 'text-cactus-600 dark:text-cactus-400' : 'text-gray-400',
+              i === idx ? 'text-forest-600 dark:text-forest-400' : 'text-gray-400',
             )}>
               {step.label}
             </span>
@@ -64,7 +64,7 @@ function StepBar({ current }: { current: Step }) {
           {i < steps.length - 1 && (
             <div className={cn(
               'flex-1 h-0.5 mx-2 mb-5 rounded',
-              i < idx ? 'bg-cactus-600' : 'bg-gray-200 dark:bg-gray-700',
+              i < idx ? 'bg-forest-600' : 'bg-gray-200 dark:bg-gray-700',
             )} />
           )}
         </div>
@@ -89,7 +89,7 @@ function Field({ label, error, children }: {
 const inputCls = (err?: string) => cn(
   'w-full px-3 py-2.5 text-sm border rounded-lg bg-white dark:bg-gray-900',
   'text-gray-900 dark:text-gray-100 placeholder:text-gray-400',
-  'focus:outline-none focus:ring-2 focus:ring-cactus-500 transition-colors',
+  'focus:outline-none focus:ring-2 focus:ring-forest-500 transition-colors',
   err ? 'border-red-400' : 'border-gray-200 dark:border-gray-700',
 );
 
@@ -131,7 +131,7 @@ export function CheckoutPage() {
         <p className="font-display text-2xl text-gray-700 dark:text-gray-300 mb-2">Your cart is empty</p>
         <button
           onClick={() => router.push('/home')}
-          className="mt-4 px-6 py-3 bg-cactus-600 text-white rounded-xl font-medium hover:bg-cactus-700 transition-colors"
+          className="mt-4 px-6 py-3 bg-forest-600 text-white rounded-xl font-medium hover:bg-forest-700 transition-colors"
         >
           Browse Collection
         </button>
@@ -192,7 +192,7 @@ export function CheckoutPage() {
       await clearCart();
 
       const outcome = await payWithRazorpay(body.id, body.razorpay);
-      if (outcome === 'paid') showToast('Payment successful! Thank you 🌵');
+      if (outcome === 'paid') showToast('Payment successful! Thank you 🌸');
       else showToast('Payment not completed. You can pay any time from your order page.', 'error');
       router.push(`/order-confirmed?id=${body.id}`);
     } catch (err) {
@@ -212,10 +212,10 @@ export function CheckoutPage() {
       <div className="flex flex-col gap-2 mb-4 max-h-52 overflow-y-auto">
         {shownItems.map(item => (
           <div key={item.id} className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-cactus-50 dark:bg-cactus-950 flex items-center justify-center flex-shrink-0 overflow-hidden">
+            <div className="w-10 h-10 rounded-lg bg-forest-50 dark:bg-forest-950 flex items-center justify-center flex-shrink-0 overflow-hidden">
               {item.thumbnailUrl
                 ? <img src={item.thumbnailUrl} alt={item.name} className="w-full h-full object-cover rounded-lg" />
-                : <span>🌵</span>}
+                : <span>🪴</span>}
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-medium text-gray-800 dark:text-gray-200 truncate">{item.name}</p>
@@ -234,7 +234,7 @@ export function CheckoutPage() {
         </div>
         <div className="flex justify-between text-gray-500 dark:text-gray-400">
           <span>Shipping</span>
-          <span className={shipping === 0 ? 'text-cactus-600 dark:text-cactus-400' : ''}>
+          <span className={shipping === 0 ? 'text-forest-600 dark:text-forest-400' : ''}>
             {shipping === 0 ? 'Free' : formatPrice(shipping)}
           </span>
         </div>
@@ -253,7 +253,7 @@ export function CheckoutPage() {
 
       {user && (
         <div className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center gap-2">
-          <div className="w-6 h-6 rounded-full bg-cactus-600 text-white flex items-center justify-center text-[10px] font-bold flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-forest-600 text-white flex items-center justify-center text-[10px] font-bold flex-shrink-0">
             {user.username.slice(0, 2).toUpperCase()}
           </div>
           <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
@@ -269,12 +269,12 @@ export function CheckoutPage() {
     <div className="max-w-5xl mx-auto">
       <button
         onClick={() => router.push('/my-cart')}
-        className="flex items-center gap-2 text-sm text-cactus-600 dark:text-cactus-400 font-medium mb-6 hover:underline"
+        className="flex items-center gap-2 text-sm text-forest-600 dark:text-forest-400 font-medium mb-6 hover:underline"
       >
         ← Back to Cart
       </button>
 
-      <h1 className="font-display text-3xl text-gray-900 dark:text-white mb-6">Checkout</h1>
+      <h1 className="font-display text-3xl text-forest-600 dark:text-white mb-6">Checkout</h1>
 
       <StepBar current={step} />
 
@@ -332,7 +332,7 @@ export function CheckoutPage() {
               </div>
               <div className="flex justify-end mt-6">
                 <button onClick={() => { if (validateAddress()) setStep('review'); }}
-                  className="px-8 py-3 bg-cactus-600 hover:bg-cactus-700 text-white rounded-xl font-semibold transition-colors">
+                  className="px-8 py-3 bg-forest-600 hover:bg-forest-700 text-white rounded-xl font-semibold transition-colors">
                   Review &amp; Pay →
                 </button>
               </div>
@@ -348,7 +348,7 @@ export function CheckoutPage() {
                 <div className="flex items-center justify-between mb-3">
                   <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">📍 Delivery Address</p>
                   <button onClick={() => setStep('address')} disabled={placing}
-                    className="text-xs text-cactus-600 dark:text-cactus-400 hover:underline">Edit</button>
+                    className="text-xs text-forest-600 dark:text-forest-400 hover:underline">Edit</button>
                 </div>
                 <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
                   {address.firstName} {address.lastName}<br />
@@ -367,7 +367,7 @@ export function CheckoutPage() {
                       Pay securely with <strong>Razorpay</strong>: UPI (Google Pay, PhonePe, Paytm), cards,
                       netbanking or wallets. A secure payment window opens when you click Pay.
                     </p>
-                    <p className="text-[11px] text-gray-400 mt-2">🔒 Your card and UPI details go straight to Razorpay, never to CactusMart.</p>
+                    <p className="text-[11px] text-gray-400 mt-2">🔒 Your card and UPI details go straight to Razorpay, never to Pushpayan.</p>
                   </>
                 ) : (
                   <p className="text-sm text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-lg p-3">
@@ -378,14 +378,14 @@ export function CheckoutPage() {
 
               {/* Items */}
               <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5">
-                <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">🌵 Items ({shownItems.length})</p>
+                <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">🪴 Items ({shownItems.length})</p>
                 <div className="flex flex-col gap-3">
                   {shownItems.map(item => (
                     <div key={item.id} className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-cactus-50 dark:bg-cactus-950 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                      <div className="w-10 h-10 rounded-lg bg-forest-50 dark:bg-forest-950 flex items-center justify-center flex-shrink-0 overflow-hidden">
                         {item.thumbnailUrl
                           ? <img src={item.thumbnailUrl} alt="" className="w-full h-full object-cover rounded-lg" />
-                          : <span>🌵</span>}
+                          : <span>🪴</span>}
                       </div>
                       <div className="flex-1">
                         <p className="text-sm font-medium text-gray-800 dark:text-gray-200">{item.name}</p>
@@ -407,7 +407,7 @@ export function CheckoutPage() {
               )}
 
               <p className="text-[11px] text-gray-400 dark:text-gray-500 text-center leading-relaxed">
-                By placing your order you agree to CactusMart&apos;s Terms of Service and Privacy Policy.
+                By placing your order you agree to Pushpayan Nursery&apos;s Terms of Service and Privacy Policy.
               </p>
 
               <div className="flex justify-between">
@@ -418,7 +418,7 @@ export function CheckoutPage() {
                 <button
                   onClick={handlePlaceOrder}
                   disabled={placing || !isLoggedIn || (config.loaded && !paymentsReady)}
-                  className="px-8 py-3 bg-cactus-600 hover:bg-cactus-700 disabled:opacity-60 text-white rounded-xl font-semibold transition-all flex items-center gap-2"
+                  className="px-8 py-3 bg-terracotta-500 hover:bg-terracotta-600 disabled:opacity-60 text-white rounded-xl font-bold transition-all flex items-center gap-2"
                 >
                   {placing
                     ? <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Processing…</>

@@ -12,7 +12,7 @@
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS razorpay_order_id   VARCHAR(64);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS razorpay_payment_id VARCHAR(64);
 
--- One Razorpay order per CactusMart order, and fast lookup from webhooks
+-- One Razorpay order per Pushpayan order, and fast lookup from webhooks
 CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_razorpay_order_id
   ON orders(razorpay_order_id) WHERE razorpay_order_id IS NOT NULL;
 

@@ -26,7 +26,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const variantClasses: Record<ToastVariant, string> = {
-    success: 'bg-cactus-600 text-white',
+    success: 'bg-forest-600 text-white',
     error:   'bg-red-600 text-white',
     info:    'bg-gray-800 text-white dark:bg-gray-100 dark:text-gray-900',
   };

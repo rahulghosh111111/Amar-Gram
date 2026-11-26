@@ -18,43 +18,51 @@ import { Badge }                 from '../components/ui/Badge';
 import { CactusDetailSkeleton }  from '../components/ui/LoadingSkeleton';
 import { cn }                    from '../utils/cn';
 import { formatPrice } from '@/utils/money';
+import { categoryEmoji } from '../utils/categoryEmoji';
 
-// ── Care tips by category ─────────────────────────────────────
+// ── Care tips by category (same text as the mobile app) ─────────────────────────────────
 const CARE_TIPS: Record<string, { icon: string; title: string; detail: string }[]> = {
   default: [
-    { icon: '💧', title: 'Watering',    detail: 'Water deeply but infrequently — every 2–3 weeks in summer, once a month in winter. Allow soil to dry completely between waterings.' },
-    { icon: '☀️', title: 'Light',       detail: 'Prefers bright, direct sunlight for at least 6 hours a day. South or east-facing windows are ideal indoors.' },
-    { icon: '🌡️', title: 'Temperature', detail: 'Thrives between 15–35°C (60–95°F). Protect from frost — most cacti are damaged below 5°C (40°F).' },
-    { icon: '🪴', title: 'Soil',        detail: 'Use a fast-draining cactus or succulent mix. Adding perlite or coarse sand improves drainage significantly.' },
-    { icon: '🌱', title: 'Repotting',   detail: 'Repot every 2–3 years in spring. Choose a pot only slightly larger than the root ball with drainage holes.' },
+    { icon: "💧", title: "Watering", detail: "Water when the top 2–3 cm of soil feels dry, and water deeply so it reaches the roots. Empty any water left standing in the saucer." },
+    { icon: "☀️", title: "Light", detail: "Most plants grow best with plenty of bright light. Check the label to see whether your plant prefers full sun or partial shade." },
+    { icon: "🪴", title: "Soil", detail: "Use a fresh, well-draining potting mix with some compost or vermicompost mixed in." },
+    { icon: "🌱", title: "Feeding", detail: "Feed once a month in the growing season with vermicompost or a balanced fertiliser." },
+    { icon: "🐛", title: "Pests", detail: "Look under the leaves every week. Spray neem oil (5 ml per litre of water) at the first sign of insects." },
   ],
-  Indoor: [
-    { icon: '💧', title: 'Watering',    detail: 'Water every 2–4 weeks in summer. Reduce to once every 6–8 weeks in winter when growth slows.' },
-    { icon: '☀️', title: 'Light',       detail: 'Place near a bright window with indirect light. Rotate the pot quarter-turn monthly for even growth.' },
-    { icon: '🌡️', title: 'Temperature', detail: 'Keep between 18–24°C (65–75°F). Avoid cold drafts from windows or air conditioning vents.' },
-    { icon: '🪴', title: 'Soil',        detail: 'Use well-draining cactus mix. Avoid pots without drainage holes to prevent root rot.' },
-    { icon: '🌿', title: 'Humidity',    detail: 'Low humidity is ideal. Standard indoor humidity levels (30–50%) work perfectly.' },
+  "Flowering & Ornamental Plants": [
+    { icon: "💧", title: "Watering", detail: "Water when the top 2–3 cm of soil is dry: usually every 1–2 days in summer and every 3–4 days in winter. Water at the base, not over the flowers." },
+    { icon: "☀️", title: "Light", detail: "Most flowering plants need 5–6 hours of direct sun a day to bloom well. Roses and hibiscus flower best in full morning sun." },
+    { icon: "✂️", title: "Deadheading", detail: "Pinch off faded flowers regularly so the plant keeps making new buds instead of seeds." },
+    { icon: "🌱", title: "Feeding", detail: "Feed every 2–3 weeks in the growing season with a bloom booster or diluted vermicompost tea." },
+    { icon: "🐛", title: "Pests", detail: "Check under the leaves for aphids and mealybugs. Spray neem oil (5 ml per litre of water) every 10–15 days to keep them away." },
   ],
-  Outdoor: [
-    { icon: '💧', title: 'Watering',    detail: 'Established outdoor cacti rarely need supplemental watering — rely on rainfall. Water every 2–3 weeks only during prolonged droughts.' },
-    { icon: '☀️', title: 'Light',       detail: 'Full sun location with at least 6–8 hours of direct sunlight daily. Ideal for south or west-facing garden beds.' },
-    { icon: '🌡️', title: 'Cold Hardy',  detail: 'Check the hardiness rating of your specific variety. Many outdoor cacti tolerate light frost but need protection below -5°C (23°F).' },
-    { icon: '🪴', title: 'Soil',        detail: 'Plant in sandy or gravelly, well-drained soil. Raised beds or slopes prevent waterlogging in rainy seasons.' },
-    { icon: '🐛', title: 'Pests',       detail: 'Inspect for mealybugs and scale insects, especially in warm months. Treat with neem oil or isopropyl alcohol on a cotton swab.' },
+  "Fruit & Timber Saplings": [
+    { icon: "⛏️", title: "Planting", detail: "Dig a pit about 60 × 60 × 60 cm, mix the soil with 10–15 kg of well-rotted manure, and plant at the same depth as in the nursery bag. Keep the graft joint above the soil." },
+    { icon: "💧", title: "Watering", detail: "Water young saplings 2–3 times a week in the first year (daily in peak summer), then deeply once a week once established. Don't let water stand around the stem." },
+    { icon: "☀️", title: "Light", detail: "Plant in full sun. Fruit trees need 6–8 hours of direct sunlight a day to flower and fruit well." },
+    { icon: "✂️", title: "Pruning", detail: "Remove any shoots that sprout below the graft joint as soon as you see them. Shape the young tree with light pruning after the monsoon." },
+    { icon: "🌱", title: "Feeding", detail: "Add manure or compost at the start of the monsoon and again after it. Grafted fruit trees usually start fruiting in 2–4 years." },
   ],
-  Rare: [
-    { icon: '💧', title: 'Watering',    detail: 'Err on the side of underwatering — rare specimens are especially susceptible to root rot. Water every 3–4 weeks in the growing season.' },
-    { icon: '☀️', title: 'Light',       detail: 'Bright indirect light is safest for rare grafted or unusual varieties. Avoid harsh afternoon sun which can cause sunscald.' },
-    { icon: '🌡️', title: 'Temperature', detail: 'Maintain stable temperatures between 18–28°C (65–82°F). Avoid sudden temperature swings which stress rare specimens.' },
-    { icon: '🔬', title: 'Care Level',  detail: 'This is a collector\'s specimen that benefits from extra attention. Research the specific species for optimal growing conditions.' },
-    { icon: '🪴', title: 'Soil',        detail: 'Use a specialist cactus mix with added perlite (50/50 ratio). Terra cotta pots wick moisture away from roots — ideal for rare varieties.' },
+  "Indoor & Air-Purifying Plants": [
+    { icon: "💧", title: "Watering", detail: "Water only when the top 3–5 cm of soil is dry: about once a week for most houseplants, every 2–3 weeks for succulents. Overwatering is the most common problem." },
+    { icon: "☀️", title: "Light", detail: "Bright, indirect light near a window is ideal. Keep them out of harsh afternoon sun through glass, which can scorch the leaves." },
+    { icon: "🌡️", title: "Temperature", detail: "Keep between 18–30°C, away from AC vents, heaters and cold draughts." },
+    { icon: "🧽", title: "Cleaning", detail: "Wipe the dust off the leaves every couple of weeks so the plant can breathe and keep cleaning the air." },
+    { icon: "🪴", title: "Repotting", detail: "Repot once a year in spring into a pot one size larger, with a drainage hole." },
   ],
-  Flowering: [
-    { icon: '💧', title: 'Watering',    detail: 'Increase watering slightly during the flowering season (spring/summer). Reduce in autumn to encourage next year\'s blooms.' },
-    { icon: '☀️', title: 'Light',       detail: 'Bright indirect light encourages blooms. Some flowering varieties like Christmas Cactus prefer shaded conditions.' },
-    { icon: '🌸', title: 'Blooming',    detail: 'To encourage blooms: provide a cool, dry rest period in autumn (12–14 hours of darkness, 10–15°C / 50–60°F nights).' },
-    { icon: '✂️', title: 'Pruning',     detail: 'After flowering, remove spent blooms to redirect energy into new growth. Do not prune excessively.' },
-    { icon: '🌱', title: 'Fertiliser',  detail: 'Feed with a low-nitrogen, high-potassium fertiliser once a month during the growing season to promote blooms.' },
+  "Pots & Planters": [
+    { icon: "💦", title: "Drainage", detail: "Make sure the pot has a drainage hole. A layer of pebbles or broken clay pieces at the bottom stops the hole from blocking." },
+    { icon: "📏", title: "Picking a size", detail: "Choose a pot 3–5 cm wider than the plant's root ball. A pot that's too big holds extra water and can rot the roots." },
+    { icon: "🏺", title: "Clay pots", detail: "Terracotta breathes and dries quickly, which suits succulents and herbs. Soak a new clay pot in water for an hour before planting." },
+    { icon: "☀️", title: "Plastic pots", detail: "Keep plastic pots out of harsh all-day sun so they don't fade or turn brittle." },
+    { icon: "🧼", title: "Cleaning", detail: "Wash pots with mild soapy water before reusing them, and use a saucer indoors (empty it 30 minutes after watering)." },
+  ],
+  "Gardening Supplies": [
+    { icon: "🪴", title: "Potting mix", detail: "Use it as it comes for most plants. For succulents, mix one part sand or perlite with two parts potting mix." },
+    { icon: "🌾", title: "Manure & vermicompost", detail: "Mix 1–2 handfuls into the top soil of a medium pot once a month in the growing season, then water well." },
+    { icon: "🌱", title: "Fertiliser", detail: "Always follow the dose on the pack: too much fertiliser burns the roots. Apply it to moist soil, never to a dry plant." },
+    { icon: "🧤", title: "Tools", detail: "Clean and dry your tools after use and oil the blades now and then to stop rust. Wear gloves when handling fertiliser." },
+    { icon: "📦", title: "Storage", detail: "Keep bags sealed in a cool, dry place, away from children and pets." },
   ],
 };
 
@@ -285,12 +293,12 @@ export function CactusDetailPage() {
   if (loadError || !cactus) {
     return (
       <div className="max-w-5xl mx-auto py-20 text-center">
-        <p className="text-4xl mb-4">🌵</p>
+        <p className="text-4xl mb-4">🪴</p>
         <p className="font-display text-2xl text-gray-700 dark:text-gray-300 mb-2">
-          {loadError ?? 'Cactus not found'}
+          {loadError ?? 'Product not found'}
         </p>
         <button onClick={() => router.push('/home')}
-          className="mt-4 px-6 py-3 bg-cactus-600 text-white rounded-xl font-medium hover:bg-cactus-700 transition-colors">
+          className="mt-4 px-6 py-3 bg-forest-600 text-white rounded-xl font-medium hover:bg-forest-700 transition-colors">
           ← Back to Collection
         </button>
       </div>
@@ -305,14 +313,14 @@ export function CactusDetailPage() {
 
       {/* Back */}
       <button onClick={() => router.back()}
-        className="flex items-center gap-2 text-sm text-cactus-600 dark:text-cactus-400 font-medium mb-6 hover:underline">
+        className="flex items-center gap-2 text-sm text-forest-600 dark:text-forest-400 font-medium mb-6 hover:underline">
         ← Back to Collection
       </button>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 
         {/* ── Left: Gallery (5-thumbnail strip) ────────────── */}
-        <CactusGallery media={cactus.media} name={cactus.name} />
+        <CactusGallery media={cactus.media} name={cactus.name} emoji={categoryEmoji(cactus.categoryName)} />
 
         {/* ── Right: Info + actions + accordions ───────────── */}
         <div className="flex flex-col gap-4">
@@ -325,13 +333,13 @@ export function CactusDetailPage() {
           </div>
 
           {/* Name */}
-          <h1 className="font-display text-4xl text-gray-900 dark:text-white leading-tight">
+          <h1 className="font-display text-4xl text-forest-600 dark:text-white leading-tight">
             {cactus.name}
           </h1>
 
           {/* Price */}
           <div className="flex items-baseline gap-2">
-            <span className="font-display text-3xl text-gray-900 dark:text-white">
+            <span className="font-display text-3xl text-terracotta-600 dark:text-terracotta-400">
               {formatPrice(Number(cactus.basePrice))}
             </span>
             <span className="text-sm text-gray-400">base price</span>
@@ -392,7 +400,7 @@ export function CactusDetailPage() {
                     <select
                       value={selectedBid}
                       onChange={e => setSelectedBid(parseFloat(e.target.value))}
-                      className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-cactus-500 cursor-pointer"
+                      className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500 cursor-pointer"
                     >
                       {bidOptions.map((v, i) => (
                         <option key={v} value={v}>{formatPrice(v)}{i === 0 ? ' (minimum)' : ''}</option>
@@ -446,10 +454,10 @@ export function CactusDetailPage() {
                               {av.initials}
                             </div>
                             <div className="flex-1 min-w-0">
-                              <p className={cn('text-sm font-medium truncate', idx === 0 ? 'text-cactus-700 dark:text-cactus-400' : 'text-gray-700 dark:text-gray-300')}>
+                              <p className={cn('text-sm font-medium truncate', idx === 0 ? 'text-forest-700 dark:text-forest-400' : 'text-gray-700 dark:text-gray-300')}>
                                 {bid.username}
                                 {idx === 0 && (
-                                  <span className="ml-2 text-[10px] font-semibold bg-cactus-100 dark:bg-cactus-900 text-cactus-700 dark:text-cactus-300 px-1.5 py-0.5 rounded">
+                                  <span className="ml-2 text-[10px] font-semibold bg-forest-100 dark:bg-forest-900 text-forest-700 dark:text-forest-300 px-1.5 py-0.5 rounded">
                                     HIGHEST
                                   </span>
                                 )}
@@ -474,8 +482,8 @@ export function CactusDetailPage() {
           ══════════════════════════════════════════════════ */}
           {!auction && (
             <div className="border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col gap-4">
-              <div className="flex items-center gap-2 text-sm text-cactus-600 dark:text-cactus-400 font-medium">
-                <span className="w-2 h-2 rounded-full bg-cactus-500 inline-block" />
+              <div className="flex items-center gap-2 text-sm text-forest-600 dark:text-forest-400 font-medium">
+                <span className="w-2 h-2 rounded-full bg-forest-500 inline-block" />
                 In stock — ships within 3 business days
               </div>
 
@@ -492,8 +500,8 @@ export function CactusDetailPage() {
                 className={cn(
                   'w-full py-3.5 rounded-xl font-semibold text-base border-2 transition-all duration-200 flex items-center justify-center gap-2',
                   inCart
-                    ? 'border-cactus-300 dark:border-cactus-700 bg-cactus-50 dark:bg-cactus-950 text-cactus-700 dark:text-cactus-300'
-                    : 'border-cactus-600 text-cactus-600 dark:text-cactus-400 hover:bg-cactus-50 dark:hover:bg-cactus-950',
+                    ? 'border-forest-300 dark:border-forest-700 bg-forest-50 dark:bg-forest-950 text-forest-700 dark:text-forest-300'
+                    : 'border-forest-600 text-forest-600 dark:text-forest-400 hover:bg-forest-50 dark:hover:bg-forest-950',
                   adding && 'opacity-70 cursor-wait',
                 )}
               >
@@ -511,7 +519,7 @@ export function CactusDetailPage() {
               {/* Buy Now */}
               <button
                 onClick={handleBuyNow}
-                className="w-full py-3.5 rounded-xl bg-cactus-600 hover:bg-cactus-700 active:bg-cactus-800 text-white font-semibold text-base transition-all duration-200 shadow-sm hover:shadow-md"
+                className="w-full py-3.5 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 active:bg-terracotta-700 text-white font-bold text-base transition-all duration-200 shadow-sm hover:shadow-md"
               >
                 {isLoggedIn ? 'Buy Now' : 'Log In to Buy'}
               </button>
@@ -541,7 +549,7 @@ export function CactusDetailPage() {
             {/* Description accordion — closed by default */}
             <Accordion title="Description" defaultOpen={false}>
               <p className="text-[15px] text-gray-500 dark:text-gray-400 leading-relaxed pb-2">
-                {cactus.description ?? 'No description available for this species.'}
+                {cactus.description ?? 'No description available for this product yet.'}
               </p>
             </Accordion>
 

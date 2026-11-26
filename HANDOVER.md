@@ -1,4 +1,4 @@
-# Taking ownership of CactusMart
+# Taking ownership of Pushpayan Nursery (formerly CactusMart)
 
 You received this project from someone else. This checklist moves the code, the
 secrets and the accounts into **your** control. Work through it top to bottom.
@@ -42,7 +42,7 @@ git status
 Check that **no `.env` file** appears in that list. `.gitignore` already excludes them.
 
 ```powershell
-git commit -m "Initial commit: CactusMart as received, with security fixes and Next.js frontend"
+git commit -m "Initial commit: the project as received, with security fixes and Next.js frontend"
 ```
 
 Create a **private** repository on GitHub (github.com → New repository, no README),
@@ -52,7 +52,7 @@ then connect and push it (replace the URL with yours):
 git branch -M main
 ```
 ```powershell
-git remote add origin https://github.com/YOUR-USERNAME/cactusmart.git
+git remote add origin https://github.com/YOUR-USERNAME/pushpayan.git
 ```
 ```powershell
 git push -u origin main
@@ -112,7 +112,7 @@ npm --prefix backend run make-admin -- someone@example.com --revoke
   merchant ID, GitHub repos? Have them transfer each one to you or close it.
 - Did they share the `.env` secrets anywhere? Assume yes; step 2 covers it.
 - Will they confirm in writing that the code is now **yours to use, change and sell**?
-  This matters if CactusMart is a business.
+  This matters because Pushpayan Nursery is a business.
 
 ## 6. Before taking real orders (known gaps)
 
@@ -137,10 +137,12 @@ doesn't have yet:
 - **Error responses include raw database messages.** Hide them in production.
 - **Auctions:** the server only checks that a bid beats the current price, not the bid
   increment. Auctions never "close" or create an order for the winner.
-- **No order emails** are sent by CactusMart itself. Razorpay sends its own payment receipt.
-- **Seed data** uses hot-linked Unsplash photos and a placeholder YouTube embed on
-  "Golden Barrel" (`database/cactusmart-db.sql`, a well-known prank video). Replace them
-  with your own media.
+- **No order emails** are sent by Pushpayan itself. Razorpay sends its own payment receipt.
+- **Product photos.** The demo catalogue (22 nursery products) has no photos. Upload real
+  ones from the Admin dashboard, and fix the names, prices and descriptions to match your
+  stock. The old hot-linked cactus photos and placeholder video were removed.
+- **Support email.** The order confirmation page shows `support@pushpayan.com`. Change it
+  in `frontend/src/views/OrderConfirmationPage.tsx` if your address is different.
 - **No automated tests** are in the repo.
 
 ## 7. Going live (outline)

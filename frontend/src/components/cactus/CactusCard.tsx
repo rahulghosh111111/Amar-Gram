@@ -3,8 +3,9 @@
 // src/components/cactus/CactusCard.tsx
 // Shows: image, category, name, description, price, star rating.
 // No cart actions on the card — everything is on the detail page.
-// Clicking anywhere on the card navigates to /cactus/:id
+// Clicking anywhere on the card navigates to /product/:id
 
+import { categoryEmoji } from '../../utils/categoryEmoji';
 import { useRouter } from 'next/navigation';
 import { CactusListItem } from '../../types';
 import { Badge } from '../ui/Badge';
@@ -74,7 +75,7 @@ export function CactusCard({ cactus }: CactusCardProps) {
   const router   = useRouter();
 
   const handleClick = () => {
-    router.push(`/cactus/${cactus.id}`);
+    router.push(`/product/${cactus.id}`);
   };
 
   return (
@@ -83,10 +84,10 @@ export function CactusCard({ cactus }: CactusCardProps) {
       tabIndex={0}
       onClick={handleClick}
       onKeyDown={(e) => e.key === 'Enter' && handleClick()}
-      className="group bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-xl hover:border-cactus-200 dark:hover:border-cactus-800 flex flex-col outline-none focus-visible:ring-2 focus-visible:ring-cactus-500"
+      className="group bg-sage dark:bg-gray-900 border border-forest-100 dark:border-gray-700 rounded-xl overflow-hidden cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-xl hover:border-forest-200 dark:hover:border-forest-800 flex flex-col outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
     >
       {/* ── Image ─────────────────────────────────────────── */}
-      <div className="relative h-52 bg-cactus-50 dark:bg-cactus-950 overflow-hidden flex items-center justify-center flex-shrink-0">
+      <div className="relative h-52 bg-forest-100 dark:bg-forest-950 overflow-hidden flex items-center justify-center flex-shrink-0">
         {cactus.thumbnailUrl ? (
           <img
             src={cactus.thumbnailUrl}
@@ -95,7 +96,7 @@ export function CactusCard({ cactus }: CactusCardProps) {
             loading="lazy"
           />
         ) : (
-          <span className="text-7xl select-none">🌵</span>
+          <span className="text-7xl select-none">{categoryEmoji(cactus.categoryName)}</span>
         )}
 
         {/* Category badge — top left */}
@@ -122,7 +123,7 @@ export function CactusCard({ cactus }: CactusCardProps) {
       <div className="p-4 flex flex-col flex-1 gap-2">
 
         {/* Category text label */}
-        <p className="text-[11px] font-semibold text-cactus-600 dark:text-cactus-400 uppercase tracking-wider">
+        <p className="text-[11px] font-semibold text-forest-600 dark:text-forest-400 uppercase tracking-wider">
           {cactus.categoryName}
         </p>
 
@@ -133,7 +134,7 @@ export function CactusCard({ cactus }: CactusCardProps) {
 
         {/* Description */}
         <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed flex-1">
-          {cactus.description ?? 'A beautiful cactus specimen.'}
+          {cactus.description ?? 'Fresh from the Pushpayan nursery.'}
         </p>
 
         {/* ── Rating ─────────────────────────────────────── */}
@@ -142,21 +143,21 @@ export function CactusCard({ cactus }: CactusCardProps) {
         )}
 
         {/* ── Footer: price + cta hint ────────────────────── */}
-        <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-gray-800 mt-auto">
+        <div className="flex items-center justify-between pt-2 border-t border-forest-100 dark:border-gray-800 mt-auto">
 
           {/* Price */}
           <div>
             {cactus.hasAuction ? (
               <div>
                 <p className="text-[10px] text-gray-400 leading-none mb-0.5">starts at</p>
-                <p className="text-base font-semibold text-gray-900 dark:text-white">
+                <p className="text-lg font-bold text-terracotta-600 dark:text-terracotta-400">
                   {formatPrice(Number(cactus.basePrice))}
                 </p>
               </div>
             ) : (
               <div>
                 <p className="text-[10px] text-gray-400 leading-none mb-0.5">price</p>
-                <p className="text-base font-semibold text-gray-900 dark:text-white">
+                <p className="text-lg font-bold text-terracotta-600 dark:text-terracotta-400">
                   {formatPrice(Number(cactus.basePrice))}
                 </p>
               </div>
@@ -170,7 +171,7 @@ export function CactusCard({ cactus }: CactusCardProps) {
               Live
             </span>
           ) : (
-            <span className="text-[11px] font-medium text-cactus-600 dark:text-cactus-400 group-hover:underline">
+            <span className="text-[11px] font-semibold text-terracotta-600 dark:text-terracotta-400 group-hover:underline">
               Buy →
             </span>
           )}

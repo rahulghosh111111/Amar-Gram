@@ -34,8 +34,8 @@ export function CactusFilters({
           type="text"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search cacti…"
-          className="pl-9 pr-4 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-cactus-500 w-full sm:w-48 transition-all duration-200 focus:w-full sm:focus:w-64"
+          placeholder="Search plants, pots & supplies…"
+          className="pl-9 pr-4 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500 w-full sm:w-48 transition-all duration-200 focus:w-full sm:focus:w-64"
         />
         {search && (
           <button
@@ -99,8 +99,8 @@ function CategoryPill({
       className={cn(
         'px-4 py-1.5 rounded-full text-sm font-medium border transition-all duration-200 whitespace-nowrap',
         active
-          ? 'bg-cactus-600 border-cactus-600 text-white shadow-sm'
-          : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-cactus-400 dark:hover:border-cactus-600 hover:text-cactus-700 dark:hover:text-cactus-400',
+          ? 'bg-forest-600 border-forest-600 text-white shadow-sm'
+          : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-forest-400 dark:hover:border-forest-600 hover:text-forest-700 dark:hover:text-forest-400',
       )}
     >
       {label}

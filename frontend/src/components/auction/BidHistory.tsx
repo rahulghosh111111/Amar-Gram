@@ -96,11 +96,11 @@ export function BidHistory({ bids, loading }: BidHistoryProps) {
                 <div className="flex-1 min-w-0">
                   <p className={cn(
                     'text-sm font-medium text-gray-800 dark:text-gray-100 truncate',
-                    isHighest && 'text-cactus-700 dark:text-cactus-400',
+                    isHighest && 'text-forest-700 dark:text-forest-400',
                   )}>
                     {bid.username}
                     {isHighest && (
-                      <span className="ml-2 text-[10px] font-semibold bg-cactus-100 dark:bg-cactus-900 text-cactus-700 dark:text-cactus-300 px-1.5 py-0.5 rounded">
+                      <span className="ml-2 text-[10px] font-semibold bg-forest-100 dark:bg-forest-900 text-forest-700 dark:text-forest-300 px-1.5 py-0.5 rounded">
                         HIGHEST
                       </span>
                     )}

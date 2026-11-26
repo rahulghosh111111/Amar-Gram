@@ -1,6 +1,7 @@
 'use client';
 
 // src/views/MyCartPage.tsx
+import { categoryEmoji } from '../utils/categoryEmoji';
 import { useRouter } from 'next/navigation';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
@@ -27,11 +28,11 @@ export function MyCartPage() {
   if (items.length === 0) {
     return (
       <div className="max-w-4xl mx-auto">
-        <h1 className="font-display text-3xl text-gray-900 dark:text-white mb-8">My Cart</h1>
+        <h1 className="font-display text-3xl text-forest-600 dark:text-white mb-8">My Cart</h1>
         <EmptyState
           icon="🛒"
           title="Your cart is empty"
-          description="Looks like you haven't added anything yet. Browse our collection and find a cactus you love!"
+          description="Looks like you haven't added anything yet. Browse the nursery and find a plant you love!"
           action={{ label: 'Browse Collection', onClick: () => router.push('/home') }}
           secondaryAction={{ label: 'View Auctions', onClick: () => router.push('/auctions') }}
         />
@@ -44,7 +45,7 @@ export function MyCartPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="font-display text-3xl text-gray-900 dark:text-white">My Cart</h1>
+          <h1 className="font-display text-3xl text-forest-600 dark:text-white">My Cart</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
             {totalItems} {totalItems === 1 ? 'item' : 'items'}
           </p>
@@ -83,7 +84,7 @@ export function MyCartPage() {
           )}
 
           {subtotal >= freeFrom && (
-            <div className="bg-cactus-50 dark:bg-cactus-950 border border-cactus-100 dark:border-cactus-900 rounded-xl px-4 py-3 text-sm text-cactus-700 dark:text-cactus-300 font-medium flex items-center gap-2">
+            <div className="bg-forest-50 dark:bg-forest-950 border border-forest-100 dark:border-forest-900 rounded-xl px-4 py-3 text-sm text-forest-700 dark:text-forest-300 font-medium flex items-center gap-2">
               🚚 You've unlocked free shipping!
             </div>
           )}
@@ -99,10 +100,10 @@ export function MyCartPage() {
                 )}
               >
                 {/* Thumbnail */}
-                <div className="w-20 h-20 rounded-xl bg-cactus-50 dark:bg-cactus-950 flex-shrink-0 overflow-hidden flex items-center justify-center">
+                <div className="w-20 h-20 rounded-xl bg-forest-50 dark:bg-forest-950 flex-shrink-0 overflow-hidden flex items-center justify-center">
                   {item.thumbnailUrl
                     ? <img src={item.thumbnailUrl} alt={item.name} className="w-full h-full object-cover" />
-                    : <span className="text-3xl">🌵</span>
+                    : <span className="text-3xl">{categoryEmoji(item.categoryName)}</span>
                   }
                 </div>
 
@@ -111,7 +112,7 @@ export function MyCartPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="font-medium text-gray-900 dark:text-white truncate">{item.name}</p>
-                      <p className="text-xs text-cactus-600 dark:text-cactus-400 mt-0.5">{item.categoryName}</p>
+                      <p className="text-xs text-forest-600 dark:text-forest-400 mt-0.5">{item.categoryName}</p>
                     </div>
                     <button
                       onClick={() => { removeFromCart(item.id); showToast(`${item.name} removed.`); }}
@@ -162,7 +163,7 @@ export function MyCartPage() {
           {/* Continue shopping */}
           <button
             onClick={() => router.push('/home')}
-            className="text-sm text-cactus-600 dark:text-cactus-400 hover:underline self-start mt-1"
+            className="text-sm text-forest-600 dark:text-forest-400 hover:underline self-start mt-1"
           >
             ← Continue Shopping
           </button>
@@ -180,7 +181,7 @@ export function MyCartPage() {
               <Row
                 label="Shipping"
                 value={shipping === 0 ? 'Free 🚚' : formatPrice(shipping)}
-                valueClass={shipping === 0 ? 'text-cactus-600 dark:text-cactus-400' : ''}
+                valueClass={shipping === 0 ? 'text-forest-600 dark:text-forest-400' : ''}
               />
               {config.taxRate > 0 && (
                 <Row label={`Tax (${Math.round(config.taxRate * 1000) / 10}%)`} value={formatPrice(tax)} />
@@ -194,7 +195,7 @@ export function MyCartPage() {
 
             <button
               onClick={() => router.push('/checkout')}
-              className="w-full py-3.5 rounded-xl bg-cactus-600 hover:bg-cactus-700 active:bg-cactus-800 text-white font-semibold text-base transition-all duration-200 shadow-sm hover:shadow-md mt-1"
+              className="w-full py-3.5 rounded-xl bg-forest-600 hover:bg-forest-700 active:bg-forest-800 text-white font-semibold text-base transition-all duration-200 shadow-sm hover:shadow-md mt-1"
             >
               Proceed to Checkout →
             </button>

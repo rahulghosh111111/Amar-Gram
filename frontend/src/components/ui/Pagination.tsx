@@ -42,7 +42,7 @@ export function Pagination({
       {/* Record count */}
       <p className="text-sm text-gray-400 dark:text-gray-500 order-2 sm:order-1">
         Showing <span className="font-medium text-gray-600 dark:text-gray-300">{from}–{to}</span> of{' '}
-        <span className="font-medium text-gray-600 dark:text-gray-300">{totalCount}</span> cacti
+        <span className="font-medium text-gray-600 dark:text-gray-300">{totalCount}</span> products
       </p>
 
       {/* Page buttons */}
@@ -101,10 +101,10 @@ function PageBtn({
       className={cn(
         'w-9 h-9 flex items-center justify-center rounded-lg text-sm font-medium border transition-all duration-150',
         active
-          ? 'bg-cactus-600 border-cactus-600 text-white shadow-sm'
+          ? 'bg-forest-600 border-forest-600 text-white shadow-sm'
           : disabled
           ? 'border-gray-200 dark:border-gray-700 text-gray-300 dark:text-gray-600 cursor-not-allowed bg-transparent'
-          : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 bg-white dark:bg-gray-900 hover:border-cactus-400 hover:text-cactus-600 dark:hover:text-cactus-400',
+          : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 bg-white dark:bg-gray-900 hover:border-forest-400 hover:text-forest-600 dark:hover:text-forest-400',
       )}
     >
       {label}

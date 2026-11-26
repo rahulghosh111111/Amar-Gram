@@ -22,6 +22,8 @@ const nextConfig = {
       { source: '/my-bids',    destination: '/profile?tab=bids',   permanent: false },
       { source: '/my-orders',  destination: '/profile?tab=orders', permanent: false },
       { source: '/categories', destination: '/home',               permanent: false },
+      // Product pages moved from /cactus/:id when the shop became Pushpayan Nursery
+      { source: '/cactus/:id', destination: '/product/:id',        permanent: true  },
     ];
   },
 };

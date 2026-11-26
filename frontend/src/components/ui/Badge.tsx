@@ -14,9 +14,9 @@ interface BadgeProps {
 
 const variantClasses: Record<BadgeVariant, string> = {
   default: 'bg-gray-100  dark:bg-gray-800  text-gray-700  dark:text-gray-300',
-  gold:    'bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200',
+  gold:    'bg-terracotta-100 dark:bg-terracotta-900 text-terracotta-800 dark:text-terracotta-100',
   danger:  'bg-red-600                     text-white',
-  success: 'bg-cactus-100 dark:bg-cactus-900 text-cactus-800 dark:text-cactus-200',
+  success: 'bg-forest-100 dark:bg-forest-900 text-forest-800 dark:text-forest-200',
   info:    'bg-blue-100  dark:bg-blue-900  text-blue-800  dark:text-blue-200',
   outline: 'bg-transparent border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400',
 };

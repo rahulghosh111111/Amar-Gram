@@ -64,18 +64,18 @@ async function sendSms(to, body) {
  * @param {string} note   rejection reason (optional for approvals)
  */
 export async function notifyPaymentDecision(order, action, note) {
-  const orderNumber = `CM-${String(order.id).padStart(6, '0')}`;
+  const orderNumber = `PN-${String(order.id).padStart(6, '0')}`;
   const amount      = `$${Number(order.total).toFixed(2)}`;
   const approved    = action === 'approved';
 
   const subject = approved
-    ? `Payment confirmed for CactusMart order ${orderNumber}`
-    : `Payment issue with CactusMart order ${orderNumber}`;
+    ? `Payment confirmed for Pushpayan Nursery order ${orderNumber}`
+    : `Payment issue with Pushpayan Nursery order ${orderNumber}`;
   const text = approved
-    ? `Hi ${order.first_name}, we have verified your Google Pay payment of ${amount} for order ${orderNumber}. We will start preparing your cacti now. 🌵`
+    ? `Hi ${order.first_name}, we have verified your Google Pay payment of ${amount} for order ${orderNumber}. We will start preparing your order now. 🌸`
     : `Hi ${order.first_name}, we could not verify the Google Pay payment for order ${orderNumber}.` +
       (note ? ` Reason: ${note}.` : '') +
-      ' Please reply to this email or contact CactusMart support.';
+      ' Please reply to this email or contact Pushpayan Nursery support.';
 
   const results = await Promise.allSettled([
     sendEmail(order.email, subject, text),

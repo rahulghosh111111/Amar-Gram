@@ -3,5 +3,5 @@
 @tailwind utilities;
 
 body {
-  @apply font-sans antialiased bg-stone-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100;
+  @apply font-sans antialiased bg-mint text-gray-900 dark:bg-gray-950 dark:text-gray-100;
 }

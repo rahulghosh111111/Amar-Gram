@@ -1,7 +1,7 @@
 // src/utils/razorpay.ts
 // Opens Razorpay Checkout (Razorpay's own secure payment window: UPI / Google Pay,
 // cards, netbanking, wallets) and confirms the result with our backend.
-// Card numbers and UPI PINs never touch CactusMart's code or servers.
+// Card numbers and UPI PINs never touch Pushpayan's code or servers.
 
 export interface RazorpayParams {
   keyId:           string;
@@ -67,7 +67,7 @@ async function verifyPayment(orderId: number, r: RazorpaySuccess) {
   if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
 }
 
-/** Open Razorpay Checkout for one CactusMart order. */
+/** Open Razorpay Checkout for one Pushpayan order. */
 export async function payWithRazorpay(orderId: number, params: RazorpayParams): Promise<PaymentOutcome> {
   await loadRazorpay();
   return new Promise<PaymentOutcome>((resolve, reject) => {
@@ -80,7 +80,8 @@ export async function payWithRazorpay(orderId: number, params: RazorpayParams): 
       name:        params.name,
       description: params.description,
       prefill:     params.prefill,
-      theme:       { color: '#2d7425' },
+      image:       `${window.location.origin}/brand/pushpayan-mark.png`, // logo shown in Razorpay's window
+      theme:       { color: '#1E4D3B' },
       handler: (response: RazorpaySuccess) => {
         paid = true;
         verifyPayment(orderId, response).then(() => resolve('paid')).catch(() => {

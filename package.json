@@ -1,8 +1,8 @@
 {
-  "name": "cactusmart",
+  "name": "pushpayan",
   "version": "1.0.0",
   "private": true,
-  "description": "CactusMart: Next.js website + Express API + PostgreSQL. Run commands from this folder.",
+  "description": "Pushpayan Nursery: Next.js website + Express API + PostgreSQL. Run commands from this folder.",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "setup": "node scripts/setup.mjs",

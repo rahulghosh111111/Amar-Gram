@@ -7,6 +7,7 @@ import { useAuth }      from '../../context/AuthContext';
 import { useCart }      from '../../context/CartContext';
 import { useAuthModal } from '../../context/AuthModalContext';
 import { cn }           from '../../utils/cn';
+import { BrandMark }    from '../brand/BrandMark';
 
 interface SidebarProps {
   collapsed:        boolean;
@@ -51,18 +52,20 @@ export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onClose }: Si
 
   return (
     <aside className={cn(
-      'fixed top-0 left-0 h-screen z-50 flex flex-col bg-[#1a2e1a] text-green-100',
+      'fixed top-0 left-0 h-screen z-50 flex flex-col bg-forest-600 dark:bg-forest-950 text-forest-50',
       'transition-all duration-300 ease-in-out overflow-hidden',
       collapsed ? 'lg:w-16' : 'lg:w-60',
       'w-60',
       mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
     )}>
-      <div className="flex items-center gap-3 px-5 py-6 border-b border-white/10 flex-shrink-0">
-        <div className="w-9 h-9 bg-amber-400 rounded-xl flex items-center justify-center text-xl flex-shrink-0 shadow-sm">🌵</div>
-        <span className={cn('font-display text-xl text-white whitespace-nowrap transition-all duration-200', collapsed ? 'lg:opacity-0 lg:w-0 lg:overflow-hidden' : 'opacity-100')}>
-          CactusMart
+      {/* Logo — same height as the top bar so their bottom borders line up */}
+      <Link href="/home" onClick={onClose} className="flex items-center gap-3 px-3 h-16 border-b border-white/10 flex-shrink-0">
+        <BrandMark size={40} />
+        <span className={cn('leading-none whitespace-nowrap transition-all duration-200', collapsed ? 'lg:opacity-0 lg:w-0 lg:overflow-hidden' : 'opacity-100')}>
+          <span className="block text-[17px] font-bold tracking-[0.14em] text-white">PUSHPAYAN</span>
+          <span className="block mt-1 text-[9px] font-semibold tracking-[0.5em] text-forest-200">NURSERY</span>
         </span>
-      </div>
+      </Link>
 
       <nav className="flex-1 overflow-y-auto py-4">
         {NAV_SECTIONS.map(section => (
@@ -74,7 +77,7 @@ export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onClose }: Si
               if (item.protected && !isLoggedIn) {
                 return (
                   <button key={item.to} onClick={() => { onClose(); openModal(`Please log in to view ${item.label.toLowerCase()}.`, 'login'); }}
-                    className="relative flex items-center gap-3 px-5 py-2.5 text-sm font-medium w-full text-left text-green-200/40 hover:text-green-200/70 hover:bg-white/5 transition-colors">
+                    className="relative flex items-center gap-3 px-5 py-2.5 text-sm font-medium w-full text-left text-forest-100/40 hover:text-forest-100/70 hover:bg-white/5 transition-colors">
                     <span className="text-lg w-6 text-center flex-shrink-0">{item.icon}</span>
                     <span className={cn('whitespace-nowrap transition-all duration-200 flex-1', collapsed ? 'lg:opacity-0 lg:w-0 lg:overflow-hidden' : 'opacity-100')}>{item.label}</span>
                     {!collapsed && <span className="text-[10px] text-white/20">🔒</span>}
@@ -87,16 +90,16 @@ export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onClose }: Si
                   aria-current={active ? 'page' : undefined}
                   className={cn(
                     'relative flex items-center gap-3 px-5 py-2.5 text-sm font-medium transition-colors duration-150',
-                    active ? 'text-white bg-white/10' : 'text-green-200/70 hover:text-white hover:bg-white/6',
+                    active ? 'text-white bg-white/10' : 'text-forest-100/75 hover:text-white hover:bg-white/5',
                   )}>
-                  {active && <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 bg-amber-400 rounded-r" />}
+                  {active && <span className="absolute left-0 top-1.5 bottom-1.5 w-1 bg-terracotta-400 rounded-r" />}
                   <span className="text-lg w-6 text-center flex-shrink-0">{item.icon}</span>
                   <span className={cn('whitespace-nowrap transition-all duration-200 flex-1', collapsed ? 'lg:opacity-0 lg:w-0 lg:overflow-hidden' : 'opacity-100')}>{item.label}</span>
                   {item.badge !== undefined && !collapsed && (
-                    <span className="ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full bg-cactus-400 text-white">{item.badge}</span>
+                    <span className="ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full bg-terracotta-500 text-white">{item.badge}</span>
                   )}
                   {collapsed && item.badge !== undefined && (
-                    <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-cactus-400 rounded-full" />
+                    <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-terracotta-400 rounded-full" />
                   )}
                 </Link>
               );
@@ -106,7 +109,7 @@ export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onClose }: Si
       </nav>
 
       <button onClick={onToggleCollapse}
-        className="hidden lg:flex items-center gap-3 px-5 py-4 border-t border-white/10 text-green-200/60 hover:text-white transition-colors duration-150 text-sm flex-shrink-0">
+        className="hidden lg:flex items-center gap-3 px-5 py-4 border-t border-white/10 text-forest-100/60 hover:text-white transition-colors duration-150 text-sm flex-shrink-0">
         <span className={cn('text-lg transition-transform duration-300', collapsed ? 'rotate-180' : 'rotate-0')}>◀</span>
         <span className={cn('whitespace-nowrap transition-all duration-200', collapsed ? 'lg:opacity-0 lg:w-0 lg:overflow-hidden' : 'opacity-100')}>Collapse</span>
       </button>

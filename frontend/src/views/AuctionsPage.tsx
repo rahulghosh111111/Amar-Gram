@@ -4,6 +4,7 @@
 // Loads ALL active auctions from DB in a single efficient API call.
 // No mock data — every field comes from PostgreSQL.
 
+import { categoryEmoji } from '../utils/categoryEmoji';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth }      from '../context/AuthContext';
@@ -83,12 +84,12 @@ function AuctionCard({
 
   return (
     <div
-      className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden hover:border-cactus-300 dark:hover:border-cactus-700 hover:shadow-md transition-all duration-200 flex flex-col"
+      className="bg-sage dark:bg-gray-900 border border-forest-100 dark:border-gray-700 rounded-xl overflow-hidden hover:border-forest-300 dark:hover:border-forest-700 hover:shadow-md transition-all duration-200 flex flex-col"
     >
       {/* Image */}
       <div
-        className="relative h-48 bg-cactus-50 dark:bg-cactus-950 flex items-center justify-center overflow-hidden cursor-pointer group"
-        onClick={() => router.push(`/cactus/${item.cactusId}`)}
+        className="relative h-48 bg-forest-100 dark:bg-forest-950 flex items-center justify-center overflow-hidden cursor-pointer group"
+        onClick={() => router.push(`/product/${item.cactusId}`)}
       >
         {item.thumbnailUrl && !imgError ? (
           <img
@@ -98,7 +99,7 @@ function AuctionCard({
             onError={() => setImgError(true)}
           />
         ) : (
-          <span className="text-7xl opacity-30 select-none">🌵</span>
+          <span className="text-7xl opacity-60 select-none">{categoryEmoji(item.categoryName)}</span>
         )}
 
         {/* Live badge */}
@@ -128,8 +129,8 @@ function AuctionCard({
       <div className="p-4 flex flex-col gap-3 flex-1">
         {/* Name */}
         <h3
-          onClick={() => router.push(`/cactus/${item.cactusId}`)}
-          className="font-display text-lg text-gray-900 dark:text-white leading-snug cursor-pointer hover:text-cactus-600 dark:hover:text-cactus-400 transition-colors line-clamp-1"
+          onClick={() => router.push(`/product/${item.cactusId}`)}
+          className="font-display text-lg text-gray-900 dark:text-white leading-snug cursor-pointer hover:text-forest-600 dark:hover:text-forest-400 transition-colors line-clamp-1"
         >
           {item.cactusName}
         </h3>
@@ -143,14 +144,14 @@ function AuctionCard({
 
         {/* Price row */}
         <div className="flex items-baseline gap-2">
-          <span className="text-2xl font-semibold text-red-500">
+          <span className="text-2xl font-bold text-terracotta-600 dark:text-terracotta-400">
             {formatPrice(Number(item.currentPrice))}
           </span>
           <span className="text-xs text-gray-400 dark:text-gray-500">
             started {formatPrice(Number(item.startPrice))}
           </span>
           {pctAboveStart > 0 && (
-            <span className="text-[11px] font-semibold text-cactus-600 dark:text-cactus-400 ml-auto">
+            <span className="text-[11px] font-semibold text-forest-600 dark:text-forest-400 ml-auto">
               +{pctAboveStart}%
             </span>
           )}
@@ -173,7 +174,7 @@ function AuctionCard({
             Place Bid
           </button>
           <button
-            onClick={() => router.push(`/cactus/${item.cactusId}`)}
+            onClick={() => router.push(`/product/${item.cactusId}`)}
             className="px-4 py-2.5 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
           >
             Details
@@ -261,7 +262,7 @@ export function AuctionsPage() {
       openModal('Please log in to place a bid. Your bid history is saved to your account.', 'login');
       return;
     }
-    router.push(`/cactus/${cactusId}`);
+    router.push(`/product/${cactusId}`);
   };
 
   // ── Derived data ──────────────────────────────────────────
@@ -282,11 +283,11 @@ export function AuctionsPage() {
       {/* ── Page header ──────────────────────────────────── */}
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
-          <h1 className="font-display text-3xl text-gray-900 dark:text-white mb-1">
+          <h1 className="font-display text-3xl text-forest-600 dark:text-white mb-1">
             Live Auctions
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Real-time bidding on rare and beautiful cacti. All bids are binding.
+            Real-time bidding on rare plants and specimen saplings. All bids are binding.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0 mt-1">
@@ -326,7 +327,7 @@ export function AuctionsPage() {
             <div key={label} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4">
               <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">{label}</p>
               <p className="font-display text-2xl text-gray-900 dark:text-white">{value}</p>
-              <p className="text-[11px] text-cactus-600 dark:text-cactus-400 mt-0.5">{sub}</p>
+              <p className="text-[11px] text-forest-600 dark:text-forest-400 mt-0.5">{sub}</p>
             </div>
           ))}
         </div>
@@ -342,8 +343,8 @@ export function AuctionsPage() {
                 className={cn(
                   'px-3.5 py-1.5 rounded-full text-sm font-medium border capitalize transition-all duration-200',
                   category === cat
-                    ? 'bg-cactus-600 border-cactus-600 text-white shadow-sm'
-                    : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-cactus-400 dark:hover:border-cactus-600',
+                    ? 'bg-forest-600 border-forest-600 text-white shadow-sm'
+                    : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-forest-400 dark:hover:border-forest-600',
                 )}>
                 {cat === 'all' ? 'All Categories' : cat}
               </button>
@@ -353,7 +354,7 @@ export function AuctionsPage() {
           <select
             value={sortKey}
             onChange={e => setSortKey(e.target.value as SortKey)}
-            className="text-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-cactus-500 cursor-pointer flex-shrink-0"
+            className="text-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-forest-500 cursor-pointer flex-shrink-0"
           >
             {SORT_OPTIONS.map(o => (
               <option key={o.value} value={o.value}>{o.label}</option>
@@ -379,9 +380,9 @@ export function AuctionsPage() {
           </p>
           <button
             onClick={() => router.push('/home')}
-            className="px-6 py-3 bg-cactus-600 hover:bg-cactus-700 text-white rounded-xl font-semibold transition-colors"
+            className="px-6 py-3 bg-forest-600 hover:bg-forest-700 text-white rounded-xl font-semibold transition-colors"
           >
-            Browse All Cacti
+            Browse All Products
           </button>
         </div>
       )}
@@ -416,18 +417,18 @@ export function AuctionsPage() {
 
           {/* ── Guest login nudge ─────────────────────────────── */}
           {!isLoggedIn && (
-            <div className="mt-8 p-5 bg-cactus-50 dark:bg-cactus-950 border border-cactus-100 dark:border-cactus-900 rounded-xl flex items-center justify-between gap-4">
+            <div className="mt-8 p-5 bg-forest-50 dark:bg-forest-950 border border-forest-100 dark:border-forest-900 rounded-xl flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-semibold text-cactus-800 dark:text-cactus-200 mb-0.5">
+                <p className="text-sm font-semibold text-forest-800 dark:text-forest-200 mb-0.5">
                   🔒 Log in to place bids
                 </p>
-                <p className="text-xs text-cactus-600 dark:text-cactus-400">
-                  Create a free account to bid on any cactus. Your bid history is saved to your profile.
+                <p className="text-xs text-forest-600 dark:text-forest-400">
+                  Create a free account to bid on any plant. Your bid history is saved to your profile.
                 </p>
               </div>
               <button
                 onClick={() => openModal('Create an account to start bidding on live auctions.', 'register')}
-                className="px-4 py-2 bg-cactus-600 hover:bg-cactus-700 text-white text-sm font-semibold rounded-lg transition-colors flex-shrink-0"
+                className="px-4 py-2 bg-forest-600 hover:bg-forest-700 text-white text-sm font-semibold rounded-lg transition-colors flex-shrink-0"
               >
                 Log In / Register
               </button>

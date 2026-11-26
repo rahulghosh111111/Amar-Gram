@@ -11,8 +11,8 @@ const dmSans  = DM_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700
 const dmSerif = DM_Serif_Display({ subsets: ['latin'], weight: '400', variable: '--font-dm-serif' });
 
 export const metadata: Metadata = {
-  title:       { default: 'CactusMart', template: '%s · CactusMart' },
-  description: 'Buy rare and beautiful cacti, or bid on them in live auctions.',
+  title:       { default: 'Pushpayan Nursery', template: '%s · Pushpayan Nursery' },
+  description: 'Flowering plants, fruit and timber saplings, indoor plants, pots and gardening supplies. Buy online or bid in live auctions.',
 };
 
 // Applies the saved dark/light theme before the first paint (no white flash)

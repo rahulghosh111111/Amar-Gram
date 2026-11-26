@@ -1,4 +1,4 @@
-// scripts/localdb.js — a private PostgreSQL server just for CactusMart.
+// scripts/localdb.js — a private PostgreSQL server just for Pushpayan.
 //
 // Uses the PostgreSQL programs you already have installed, but keeps its own
 // data in PoojaNew/.localdb (ignored by git) and runs on LOCAL_DB_PORT from
@@ -60,7 +60,7 @@ const isRunning     = () => spawnSync(findBin('pg_ctl'), ['-D', DATA, 'status'],
 
 function init() {
   if (isInitialised()) {
-    console.log(`ℹ️  The CactusMart database server already exists in ${DATA}`);
+    console.log(`ℹ️  The Pushpayan database server already exists in ${DATA}`);
     return start();
   }
   fs.mkdirSync(DIR, { recursive: true });
@@ -80,7 +80,7 @@ function init() {
   }
 
   fs.appendFileSync(path.join(DATA, 'postgresql.conf'),
-    `\n# ── CactusMart local database ──\nport = ${PORT}\nlisten_addresses = 'localhost'\n`);
+    `\n# ── Pushpayan local database ──\nport = ${PORT}\nlisten_addresses = 'localhost'\n`);
 
   // Save the connection address (with the password) in backend/.env
   const line = `POSTGRES_URL=postgresql://postgres:${password}@localhost:${PORT}/cactusmart`;
@@ -90,25 +90,25 @@ function init() {
     : `${env.trimEnd()}\n${line}\n`;
   fs.writeFileSync(ENV_FILE, env);
 
-  console.log(`✅ Created a private PostgreSQL server for CactusMart in ${DATA}`);
+  console.log(`✅ Created a private PostgreSQL server for Pushpayan in ${DATA}`);
   console.log('🔑 Its password was generated and saved in backend/.env (POSTGRES_URL). It is not shown here.');
   start();
 }
 
 function start() {
-  if (!isInitialised()) fail('The CactusMart database server does not exist yet. Run: npm --prefix backend run db:init');
+  if (!isInitialised()) fail('The Pushpayan database server does not exist yet. Run: npm --prefix backend run db:init');
   warnIfUrlPortDiffers();
   if (isRunning()) {
     const actual = runningPort();
     if (actual && actual !== PORT)
       console.warn(`⚠️  It is running on port ${actual}, not LOCAL_DB_PORT ${PORT}. Run db:stop then db:start to switch.`);
-    return console.log(`✅ CactusMart database is already running on port ${actual ?? PORT}`);
+    return console.log(`✅ Pushpayan database is already running on port ${actual ?? PORT}`);
   }
   // "-o -p PORT" makes LOCAL_DB_PORT in .env win over the port saved at db:init.
   // stdio 'ignore' so the server never holds on to this terminal's output.
   const r = spawnSync(findBin('pg_ctl'), ['-D', DATA, '-l', LOG, '-o', `-p ${PORT}`, '-w', '-t', '30', 'start'], { stdio: 'ignore' });
   if (r.status !== 0 || !isRunning()) fail(`The database did not start. Details are in ${LOG}`);
-  console.log(`✅ CactusMart database is running on port ${PORT}`);
+  console.log(`✅ Pushpayan database is running on port ${PORT}`);
 }
 
 /** POSTGRES_URL must point at the same port, or the backend can't find the database. */
@@ -124,10 +124,10 @@ function warnIfUrlPortDiffers() {
 }
 
 function stop() {
-  if (!isInitialised() || !isRunning()) return console.log('ℹ️  CactusMart database is not running');
+  if (!isInitialised() || !isRunning()) return console.log('ℹ️  Pushpayan database is not running');
   const r = spawnSync(findBin('pg_ctl'), ['-D', DATA, '-m', 'fast', '-w', 'stop'], { stdio: 'ignore' });
   if (r.status !== 0) fail(`Could not stop the database. Details are in ${LOG}`);
-  console.log('🛑 CactusMart database stopped');
+  console.log('🛑 Pushpayan database stopped');
 }
 
 function status() {

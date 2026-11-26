@@ -56,12 +56,12 @@ export function HomePage() {
       {/* ── Page header ──────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="font-display text-3xl text-gray-900 dark:text-white">
-            Browse Cacti
+          <h1 className="font-display text-3xl text-forest-600 dark:text-white">
+            Shop Plants &amp; Supplies
           </h1>
           {data && !loading && (
             <p className="text-sm text-gray-400 dark:text-gray-500 mt-0.5">
-              {data.totalCount} {data.totalCount === 1 ? 'species' : 'species'} available
+              {data.totalCount} {data.totalCount === 1 ? 'product' : 'products'} available
               {liveCount > 0 && (
                 <span className="ml-2 text-red-500 font-medium">
                   · {liveCount} live auction{liveCount > 1 ? 's' : ''}
@@ -75,10 +75,10 @@ export function HomePage() {
         {totalItems > 0 && (
           <button
             onClick={() => router.push('/my-cart')}
-            className="relative flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 rounded-lg hover:border-cactus-400 hover:text-cactus-700 dark:hover:text-cactus-400 transition-colors self-start"
+            className="relative flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 rounded-lg hover:border-forest-400 hover:text-forest-700 dark:hover:text-forest-400 transition-colors self-start"
           >
             🛒 My Cart
-            <span className="w-5 h-5 bg-cactus-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+            <span className="w-5 h-5 bg-forest-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
               {totalItems > 9 ? '9+' : totalItems}
             </span>
           </button>
@@ -100,13 +100,13 @@ export function HomePage() {
         <div className="flex items-center gap-2 mb-4 flex-wrap">
           <span className="text-xs text-gray-400">Filtered:</span>
           {categoryId !== undefined && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-cactus-50 dark:bg-cactus-950 text-cactus-700 dark:text-cactus-300 text-xs font-medium rounded-full border border-cactus-100 dark:border-cactus-800">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-forest-50 dark:bg-forest-950 text-forest-700 dark:text-forest-300 text-xs font-medium rounded-full border border-forest-100 dark:border-forest-800">
               Category
               <button onClick={() => handleCategoryChange(undefined)} className="hover:text-red-500 transition-colors">✕</button>
             </span>
           )}
           {search && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-cactus-50 dark:bg-cactus-950 text-cactus-700 dark:text-cactus-300 text-xs font-medium rounded-full border border-cactus-100 dark:border-cactus-800">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-forest-50 dark:bg-forest-950 text-forest-700 dark:text-forest-300 text-xs font-medium rounded-full border border-forest-100 dark:border-forest-800">
               "{search}"
               <button onClick={() => handleSearchChange('')} className="hover:text-red-500 transition-colors">✕</button>
             </span>
@@ -124,7 +124,7 @@ export function HomePage() {
       {!loading && !error && data?.items.length === 0 && (
         <EmptyState
           icon="🏜️"
-          title={search ? 'No results found' : 'No cacti in this category'}
+          title={search ? 'No results found' : 'Nothing in this category yet'}
           description={
             search
               ? `Nothing matched "${search}". Try a different search or clear the filter.`
@@ -167,7 +167,7 @@ export function HomePage() {
             </span>
             <button
               onClick={() => router.push('/my-cart')}
-              className="ml-1 px-3 py-1.5 bg-cactus-600 hover:bg-cactus-700 text-white rounded-lg text-xs font-semibold transition-colors"
+              className="ml-1 px-3 py-1.5 bg-forest-600 hover:bg-forest-700 text-white rounded-lg text-xs font-semibold transition-colors"
             >
               View Cart →
             </button>

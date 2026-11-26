@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { BrandMark }   from '../brand/BrandMark';
 
 interface HeaderProps {
   onMenuClick:   () => void;
@@ -9,33 +10,35 @@ interface HeaderProps {
 }
 
 const BREADCRUMBS: Record<string, { root: string; page: string }> = {
-  '/home':       { root: 'CactusMart', page: 'Browse Cacti' },
-  '/categories': { root: 'CactusMart', page: 'Categories' },
-  '/auctions':   { root: 'CactusMart', page: 'Live Auctions' },
-  '/my-bids':    { root: 'CactusMart', page: 'My Bids' },
-  '/admin':      { root: 'CactusMart', page: 'Admin Dashboard' },
+  '/home':       { root: 'Pushpayan', page: 'Shop' },
+  '/product':    { root: 'Pushpayan', page: 'Product Details' },
+  '/categories': { root: 'Pushpayan', page: 'Categories' },
+  '/auctions':   { root: 'Pushpayan', page: 'Live Auctions' },
+  '/my-bids':    { root: 'Pushpayan', page: 'My Bids' },
+  '/admin':      { root: 'Pushpayan', page: 'Admin Dashboard' },
 };
 
+// The top navigation bar, in the brand's Deep Forest Green.
 export function Header({ onMenuClick, theme, onToggleTheme }: HeaderProps) {
   const pathname = usePathname() ?? '';
 
-  // Match by prefix so /cactus/5 works too
+  // Match by prefix so /product/5 works too
   const matched  = Object.keys(BREADCRUMBS).find((k) => pathname.startsWith(k));
   const crumb    = matched
     ? BREADCRUMBS[matched]
-    : { root: 'CactusMart', page: 'Page' };
+    : { root: 'Pushpayan', page: 'Page' };
 
   const isDark = theme === 'dark';
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between h-14 px-4 sm:px-6 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+    <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 sm:px-6 bg-forest-600 dark:bg-forest-950 border-b border-white/10 text-white">
 
-      {/* Left — hamburger + breadcrumb */}
+      {/* Left — hamburger + logo (phones) + breadcrumb */}
       <div className="flex items-center gap-3">
         {/* Mobile hamburger */}
         <button
           onClick={onMenuClick}
-          className="lg:hidden p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+          className="lg:hidden p-2 rounded-lg text-white/80 hover:bg-white/10 transition-colors"
           aria-label="Open menu"
         >
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -43,13 +46,16 @@ export function Header({ onMenuClick, theme, onToggleTheme }: HeaderProps) {
           </svg>
         </button>
 
+        {/* On phones the sidebar is hidden, so show the logo here */}
+        <BrandMark size={34} className="lg:hidden" />
+
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-sm" aria-label="Breadcrumb">
-          <span className="text-gray-400 dark:text-gray-500 hidden sm:inline">{crumb.root}</span>
-          <svg className="w-3.5 h-3.5 text-gray-300 dark:text-gray-600 hidden sm:block" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <span className="text-forest-200 hidden sm:inline">{crumb.root}</span>
+          <svg className="w-3.5 h-3.5 text-white/30 hidden sm:block" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
           </svg>
-          <span className="font-medium text-gray-900 dark:text-white">{crumb.page}</span>
+          <span className="font-semibold text-white">{crumb.page}</span>
         </nav>
       </div>
 
@@ -57,11 +63,11 @@ export function Header({ onMenuClick, theme, onToggleTheme }: HeaderProps) {
       <div className="flex items-center gap-3">
 
         {/* Search bar (decorative — hook up to router search if needed) */}
-        <div className="hidden sm:flex items-center gap-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-1.5 text-sm text-gray-400 dark:text-gray-500 cursor-pointer hover:border-cactus-400 transition-colors min-w-[180px]">
+        <div className="hidden sm:flex items-center gap-2 bg-white/10 border border-white/15 rounded-lg px-3 py-1.5 text-sm text-white/60 cursor-pointer hover:border-white/40 transition-colors min-w-[180px]">
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
           </svg>
-          Search cacti...
+          Search plants...
         </div>
 
         {/* Dark/Light toggle */}
@@ -70,7 +76,7 @@ export function Header({ onMenuClick, theme, onToggleTheme }: HeaderProps) {
           aria-label="Toggle theme"
           className={`
             relative w-12 h-6 rounded-full transition-colors duration-300
-            ${isDark ? 'bg-cactus-600' : 'bg-gray-300'}
+            ${isDark ? 'bg-terracotta-500' : 'bg-white/25'}
           `}
         >
           <span

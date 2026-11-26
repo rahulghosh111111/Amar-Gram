@@ -1,5 +1,5 @@
 -- =============================================================
---  CactusMart — Orders Schema Migration
+--  Pushpayan — Orders Schema Migration
 --  Run after cactusmart-db.sql:
 --    psql -U postgres -d cactusmart -f orders-migration.sql
 -- =============================================================

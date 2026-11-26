@@ -1,6 +1,9 @@
 -- =============================================================
---  CactusMart PostgreSQL Schema
---  Run: psql -U postgres -d cactusmart -f cactusmart-db.sql
+--  Pushpayan Nursery: PostgreSQL schema + demo data
+--  Applied first by `npm run setup-db` (the file keeps its original name
+--  because setup-db records applied files by name).
+--  The product table is still called "cactus" inside the database; the
+--  website and app call them products.
 -- =============================================================
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -14,12 +17,13 @@ CREATE TABLE IF NOT EXISTS categories (
 );
 
 INSERT INTO categories (name, description) VALUES
-  ('Indoor',    'Suitable for indoor environments with indirect light'),
-  ('Outdoor',   'Hardy species for garden or patio placement'),
-  ('Rare',      'Collector-grade species, limited availability'),
-  ('Flowering', 'Varieties prized for their blooms');
+  ('Flowering & Ornamental Plants', 'Seasonal flowers, roses, hibiscus, marigolds and decorative outdoor foliage.'),
+  ('Fruit & Timber Saplings',       'Grafted fruit trees (mango, guava, lemon and more) and shade/forestry saplings for farms and home gardens.'),
+  ('Indoor & Air-Purifying Plants', 'Low-maintenance houseplants, succulents and tabletop plants.'),
+  ('Pots & Planters',               'Plastic, ceramic and clay pots in various sizes.'),
+  ('Gardening Supplies',            'Potting soil mixes, organic manure and vermicompost, fertilisers and basic gardening tools.');
 
--- ─── CACTUS ──────────────────────────────────────────────────
+-- ─── PRODUCTS (table name "cactus" kept from the original project) ───
 CREATE TABLE IF NOT EXISTS cactus (
     id          SERIAL PRIMARY KEY,
     name        VARCHAR(200)   NOT NULL,
@@ -92,26 +96,18 @@ CREATE INDEX idx_bid_user    ON bid(user_id);
 CREATE INDEX idx_bid_placed  ON bid(placed_at DESC);
 
 -- ─── SEED DATA (prices in Indian rupees) ─────────────────────
+-- Products 1, 2, 4 and 6 have demo auctions below. The rest of the demo
+-- catalogue is added by pushpayan-catalog-migration.sql.
+-- No photos are included: upload real ones from the Admin dashboard.
 INSERT INTO cactus (name, description, category_id, base_price) VALUES
-  ('Golden Barrel',    'Classic spherical cactus with golden spines. Ideal for sunny windowsills.', 1, 499.00),
-  ('Saguaro Giant',    'Iconic multi-armed cactus of the American Southwest. A statement plant.',   2, 1799.00),
-  ('Moon Cactus',      'Brilliantly colored grafted cactus. Available in red, orange, and pink.',  3, 299.00),
-  ('Christmas Cactus', 'Winter-blooming with vivid red or pink flowers. Prefers indirect light.',  4, 349.00),
-  ('Prickly Pear',     'Flat paddles with edible summer fruit. Drought-tolerant and cold-hardy.',  2, 449.00),
-  ('Bishop''s Cap',    'Star-shaped cross-section and slow growth. Highly prized by collectors.',  3, 899.00),
-  ('Ferocactus',       'Dense globe with hooked spines. Near-zero maintenance indoors.',           1, 599.00),
-  ('Peruvian Torch',   'Tall columnar Andean species with large nocturnal white flowers.',         2, 1099.00);
-
--- Seed media
-INSERT INTO media (cactus_id, type, url, sort_order) VALUES
-  (1,'Image','https://images.unsplash.com/photo-1610587736816-c9c3a85e4b2b?w=800',0),
-  (1,'Image','https://images.unsplash.com/photo-1598335784038-5e2efca99df7?w=800',1),
-  (1,'Image','https://images.unsplash.com/photo-1484820540004-14229fe36ca4?w=800',2),
-  (1,'Image','https://images.unsplash.com/photo-1541128603127-c6ecd742f3bc?w=800',3),
-  (1,'Video','https://www.youtube.com/embed/dQw4w9WgXcQ',0),
-  (2,'Image','https://images.unsplash.com/photo-1508193638397-1c4234db14d8?w=800',0),
-  (3,'Image','https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=800',0),
-  (4,'Image','https://images.unsplash.com/photo-1467043198406-dc953a3defa0?w=800',0);
+  ('Desert Rose Bonsai (Adenium)',      'A 3-year-old adenium with a thick, sculpted trunk and bright pink flowers several times a year. Loves full sun on a balcony or terrace.', 1, 499.00),
+  ('Alphonso Mango – Grafted, 4–5 ft',  'Well-rooted grafted Alphonso (Hapus) mango in a 12-inch bag. With good care it starts fruiting in 2–3 years.',                           2, 1799.00),
+  ('Money Plant (Golden Pothos)',       'Easy trailing plant that cleans indoor air. Happy in low light and needs water about once a week. Comes in a 6-inch pot.',             3, 299.00),
+  ('Bougainvillea – Magenta',           'Hardy, fast-growing climber that covers walls, fences and arches in vivid magenta flowers for most of the year.',                     1, 349.00),
+  ('Glazed Ceramic Pot – 8 inch',       'Hand-glazed ceramic pot in sage green with a drainage hole and matching saucer.',                                                     4, 449.00),
+  ('Fiddle Leaf Fig – 3 ft',            'Statement indoor tree with large, glossy violin-shaped leaves. Likes bright, indirect light near a window.',                           3, 899.00),
+  ('Gardening Tool Kit (5 pieces)',     'Trowel, transplanter, cultivator, pruning shears and gloves for everyday garden jobs.',                                               5, 599.00),
+  ('Teak Saplings (pack of 20)',        'Healthy one-year teak saplings for farm boundaries and timber plantations. About 1–1.5 ft tall.',                                      2, 1099.00);
 
 -- Seed auctions (active for 48 h from now)
 INSERT INTO auction (cactus_id, start_price, current_price, bid_increment, ends_at) VALUES

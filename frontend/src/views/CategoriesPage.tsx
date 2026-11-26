@@ -14,13 +14,14 @@ import { cn } from '../utils/cn';
 
 // ── Static metadata per category (icon + colour accent) ──────
 const CATEGORY_META: Record<string, { icon: string; accent: string; bg: string; desc: string }> = {
-  Indoor:    { icon: '🪴', accent: 'text-emerald-700 dark:text-emerald-400', bg: 'bg-emerald-50  dark:bg-emerald-950',  desc: 'Low-light tolerant species perfect for windowsills, shelves, and office desks.' },
-  Outdoor:   { icon: '🌵', accent: 'text-amber-700   dark:text-amber-400',   bg: 'bg-amber-50   dark:bg-amber-950',    desc: 'Hardy sun-lovers built for patios, gardens, and open landscapes.' },
-  Rare:      { icon: '💎', accent: 'text-violet-700  dark:text-violet-400',  bg: 'bg-violet-50  dark:bg-violet-950',   desc: 'Collector-grade specimens with extraordinary forms — limited availability.' },
-  Flowering: { icon: '🌸', accent: 'text-pink-700    dark:text-pink-400',    bg: 'bg-pink-50    dark:bg-pink-950',     desc: 'Spectacular bloomers that put on a show of colour at key points in the year.' },
+  'Flowering & Ornamental Plants': { icon: '🌺', accent: 'text-terracotta-700 dark:text-terracotta-300', bg: 'bg-terracotta-50 dark:bg-terracotta-950', desc: 'Seasonal flowers, roses, hibiscus, marigolds and decorative outdoor foliage.' },
+  'Fruit & Timber Saplings':       { icon: '🌳', accent: 'text-amber-700 dark:text-amber-400',           bg: 'bg-amber-50 dark:bg-amber-950',           desc: 'Grafted fruit trees (mango, guava, lemon and more) and shade/forestry saplings for farms and home gardens.' },
+  'Indoor & Air-Purifying Plants': { icon: '🪴', accent: 'text-forest-700 dark:text-forest-300',         bg: 'bg-forest-100 dark:bg-forest-950',        desc: 'Low-maintenance houseplants, succulents and tabletop plants.' },
+  'Pots & Planters':               { icon: '🏺', accent: 'text-orange-800 dark:text-orange-300',         bg: 'bg-orange-50 dark:bg-orange-950',         desc: 'Plastic, ceramic and clay pots in various sizes.' },
+  'Gardening Supplies':            { icon: '🌾', accent: 'text-lime-800 dark:text-lime-300',             bg: 'bg-lime-50 dark:bg-lime-950',             desc: 'Potting soil mixes, organic manure and vermicompost, fertilisers and basic gardening tools.' },
 };
 
-const FALLBACK_META = { icon: '🌿', accent: 'text-cactus-700 dark:text-cactus-400', bg: 'bg-cactus-50 dark:bg-cactus-950', desc: 'A curated selection of remarkable cactus species.' };
+const FALLBACK_META = { icon: '🌿', accent: 'text-forest-700 dark:text-forest-400', bg: 'bg-forest-50 dark:bg-forest-950', desc: 'Hand-picked plants and garden supplies from our nursery.' };
 
 // ── Component ─────────────────────────────────────────────────
 export function CategoriesPage() {
@@ -73,9 +74,9 @@ export function CategoriesPage() {
 
       {/* Page heading */}
       <div className="mb-8">
-        <h1 className="font-display text-3xl text-gray-900 dark:text-white mb-1">Categories</h1>
+        <h1 className="font-display text-3xl text-forest-600 dark:text-white mb-1">Categories</h1>
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          Browse our collection by species type. Select a category to explore.
+          Browse the nursery by category. Select one to explore.
         </p>
       </div>
 
@@ -95,8 +96,8 @@ export function CategoriesPage() {
                 className={cn(
                   'text-left rounded-xl border p-6 transition-all duration-200 group',
                   isActive
-                    ? 'border-cactus-400 dark:border-cactus-600 bg-cactus-50 dark:bg-cactus-950 shadow-sm ring-2 ring-cactus-200 dark:ring-cactus-800'
-                    : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:border-cactus-300 hover:shadow-sm',
+                    ? 'border-forest-400 dark:border-forest-600 bg-forest-50 dark:bg-forest-950 shadow-sm ring-2 ring-forest-200 dark:ring-forest-800'
+                    : 'border-forest-100 dark:border-gray-700 bg-sage dark:bg-gray-900 hover:border-forest-300 hover:shadow-sm',
                 )}
               >
                 {/* Icon */}
@@ -105,7 +106,7 @@ export function CategoriesPage() {
                 </div>
 
                 {/* Name */}
-                <h3 className={cn('font-display text-lg mb-1 transition-colors', isActive ? 'text-cactus-700 dark:text-cactus-300' : 'text-gray-900 dark:text-white')}>
+                <h3 className={cn('font-display text-lg mb-1 transition-colors', isActive ? 'text-forest-700 dark:text-forest-300' : 'text-gray-900 dark:text-white')}>
                   {cat.name}
                 </h3>
 
@@ -116,7 +117,7 @@ export function CategoriesPage() {
 
                 {/* Species count badge */}
                 <span className={cn('text-[11px] font-semibold', meta.accent)}>
-                  {isActive && !cactiLoading ? `${cacti.length} species` : 'View species →'}
+                  {isActive && !cactiLoading ? `${cacti.length} ${cacti.length === 1 ? 'product' : 'products'}` : 'View products →'}
                 </span>
               </button>
             );
@@ -139,7 +140,7 @@ export function CategoriesPage() {
                 </h2>
                 {!cactiLoading && (
                   <p className="text-sm text-gray-400 dark:text-gray-500">
-                    {cacti.length} {cacti.length === 1 ? 'species' : 'species'} available
+                    {cacti.length} {cacti.length === 1 ? 'product' : 'products'} available
                   </p>
                 )}
               </div>
@@ -164,7 +165,7 @@ export function CategoriesPage() {
           ) : cacti.length === 0 ? (
             <EmptyState
               icon={CATEGORY_META[selected.name]?.icon ?? '🌿'}
-              title={`No ${selected.name.toLowerCase()} cacti yet`}
+              title={`Nothing in ${selected.name} yet`}
               description="This category is empty right now. New specimens are added regularly — check back soon!"
               action={{ label: 'Browse all categories', onClick: () => setSelected(categories[0] ?? null) }}
             />

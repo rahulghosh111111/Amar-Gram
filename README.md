@@ -1,9 +1,23 @@
-# CactusMart 🌵
+<p align="center"><img src="frontend/public/brand/pushpayan-logo.png" alt="Pushpayan Nursery" width="300"></p>
 
-Full-stack cactus marketplace selling in Indian rupees (₹): catalog, cart, checkout with
-**Razorpay** online payments (UPI / Google Pay, cards, netbanking, wallets), live auctions,
-and an admin dashboard. A separate mobile app ([CactusMart-MobileApp](https://github.com/rahulghosh111111/CactusMart-MobileApp))
-uses the same backend.
+# Pushpayan Nursery
+
+Online shop for Pushpayan Nursery, selling in Indian rupees (₹):
+
+1. **Flowering & Ornamental Plants**: seasonal flowers, roses, hibiscus, marigolds and decorative outdoor foliage
+2. **Fruit & Timber Saplings**: grafted fruit trees (mango, guava, lemon and more) and shade/forestry saplings
+3. **Indoor & Air-Purifying Plants**: low-maintenance houseplants, succulents and tabletop plants
+4. **Pots & Planters**: plastic, ceramic and clay pots in various sizes
+5. **Gardening Supplies**: potting mixes, organic manure/vermicompost, fertilisers and basic tools
+
+Catalogue, cart, checkout with **Razorpay** online payments (UPI / Google Pay, cards,
+netbanking, wallets), live auctions, and an admin dashboard. A separate mobile app
+([CactusMart-MobileApp](https://github.com/rahulghosh111111/CactusMart-MobileApp)) uses the
+same backend.
+
+The project started life as "CactusMart". Some names inside the code still say so and are
+safe to leave: the database is called `cactusmart`, the products table is `cactus`, and the
+API lives at `/api/cactus`. Customers never see these.
 
 > New owner? Start with **[HANDOVER.md](HANDOVER.md)**. It lists the steps to bring the
 > project, its secrets and its accounts under your control.
@@ -74,6 +88,23 @@ When everything is online, put the same settings in your hosting provider's envi
 variables instead of a file. The website's host also needs `BACKEND_URL`, your backend's
 public `https://` address. Locally that's worked out from `PORT` automatically.
 
+## Brand
+
+| Colour | Hex | Tailwind name | Used for |
+|--------|-----|---------------|----------|
+| Deep Forest Green | `#1E4D3B` | `forest-600` | Top bar, sidebar, main headings, primary buttons |
+| Warm Terracotta | `#C86D51` | `terracotta-500` | Buy Now and Pay buttons, badges, prices |
+| Mint | `#D1FAE5` | `mint` | Page background |
+| Soft Alabaster | `#F8F9F6` | `alabaster` | Round badge behind the logo |
+| Sage Tint | `#E8EFEA` | `sage` (= `forest-50`) | Product cards, category banners |
+
+The full shades (`forest-50` … `forest-950`, `terracotta-50` … `terracotta-950`) are in
+`frontend/tailwind.config.ts`. The mobile app uses the same colours (`src/lib/theme.ts`).
+
+Logo files are in `frontend/public/brand/`: `pushpayan-mark.png` (the flower, transparent
+background) and `pushpayan-logo.png` (flower + name). The browser-tab icons are
+`frontend/src/app/favicon.ico`, `icon.png` and `apple-icon.png`.
+
 ## Tech stack
 
 | Part      | Technology |
@@ -110,6 +141,7 @@ PoojaNew/
 │   └── scripts/                setup-db.js, localdb.js (private database), make-admin.js
 ├── frontend/                   Next.js website
 │   ├── next.config.mjs         Forwards /api to the backend + legacy URL redirects
+│   ├── public/brand/           Logo files
 │   ├── scripts/                next.mjs + ports.mjs: start Next.js on WEB_PORT from backend/.env
 │   └── src/
 │       ├── app/                Routes: each folder is a URL (app/home/page.tsx → /home)
@@ -135,13 +167,14 @@ over each step.
 2. **Packages.** `npm --prefix backend install` and `npm --prefix frontend install`.
 3. **Database server.** Pick one:
    - **Private database (default, no admin rights needed).** `npm --prefix backend run db:init`
-     creates a PostgreSQL server just for CactusMart in `.localdb/` on `LOCAL_DB_PORT`, and
+     creates a PostgreSQL server just for Pushpayan in `.localdb/` on `LOCAL_DB_PORT`, and
      writes its generated password into `POSTGRES_URL`. It isn't a Windows service, so
      `npm run dev` starts it for you (or use `npm run db:start`).
    - **Your own PostgreSQL** (system service or hosted). Put its address in `POSTGRES_URL`
      before running setup, and setup leaves it alone.
 4. **Tables.** `npm --prefix backend run setup-db` creates the database (UTF-8) and applies
-   every migration once. Run it again whenever a new migration file is added; it only
+   every migration once, including the demo catalogue (22 products in the five categories,
+   without photos: add real photos from the Admin dashboard). Run it again whenever a new migration file is added; it only
    applies what's new.
 5. **Make yourself admin.** Start the site, register an account, then:
    ```powershell
@@ -190,7 +223,7 @@ Security rules the API enforces:
 1. The customer clicks **Pay**. The server saves the order as `awaiting_payment` and
    creates a Razorpay order for the amount *it* calculated.
 2. Razorpay's own secure window opens (UPI / Google Pay, cards, netbanking, wallets).
-   Card numbers and UPI PINs never touch CactusMart.
+   Card numbers and UPI PINs never touch Pushpayan.
 3. On success, the server checks Razorpay's signature and marks the order `paid`.
 4. If the customer closes the window, the order stays unpaid and they can finish later
    with **Pay now** on the order page or in My Orders. No duplicate order is created.

@@ -104,7 +104,7 @@ export function OrderConfirmationPage() {
     setPaying(true);
     try {
       const outcome = await payExistingOrder(orderId);
-      if (outcome === 'paid') showToast('Payment successful! Thank you 🌵');
+      if (outcome === 'paid') showToast('Payment successful! Thank you 🌸');
       await loadOrder();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Payment failed', 'error');
@@ -117,7 +117,7 @@ export function OrderConfirmationPage() {
   if (loading) {
     return (
       <div className="max-w-2xl mx-auto text-center py-20 text-gray-400">
-        <span className="inline-block w-6 h-6 border-2 border-cactus-500 border-t-transparent rounded-full animate-spin" />
+        <span className="inline-block w-6 h-6 border-2 border-forest-500 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -126,10 +126,10 @@ export function OrderConfirmationPage() {
   if (!order) {
     return (
       <div className="max-w-2xl mx-auto text-center py-20">
-        <p className="text-5xl mb-4">🌵</p>
+        <p className="text-5xl mb-4">🪴</p>
         <p className="font-display text-2xl text-gray-700 dark:text-gray-300 mb-2">No order found</p>
         <p className="text-gray-400 mb-6 text-sm">It looks like you arrived here directly.</p>
-        <button onClick={() => router.push('/home')} className="px-6 py-3 bg-cactus-600 text-white rounded-xl font-medium hover:bg-cactus-700 transition-colors">
+        <button onClick={() => router.push('/home')} className="px-6 py-3 bg-forest-600 text-white rounded-xl font-medium hover:bg-forest-700 transition-colors">
           Back to Home
         </button>
       </div>
@@ -149,10 +149,10 @@ export function OrderConfirmationPage() {
 
         {/* Hero */}
         <div className="text-center mb-8">
-          <div className="w-20 h-20 bg-cactus-100 dark:bg-cactus-900 rounded-full flex items-center justify-center text-4xl mx-auto mb-4 shadow-inner">
-            {awaitingPayment ? '💳' : '🌵'}
+          <div className="w-20 h-20 bg-forest-100 dark:bg-forest-900 rounded-full flex items-center justify-center text-4xl mx-auto mb-4 shadow-inner">
+            {awaitingPayment ? '💳' : '🌸'}
           </div>
-          <h1 className="font-display text-4xl text-gray-900 dark:text-white mb-2">
+          <h1 className="font-display text-4xl text-forest-600 dark:text-white mb-2">
             {awaitingPayment ? 'Complete Your Payment' : isPaid ? 'Order Confirmed!' : 'Order Received'}
           </h1>
           <p className="text-gray-500 dark:text-gray-400 leading-relaxed max-w-sm mx-auto">
@@ -161,7 +161,7 @@ export function OrderConfirmationPage() {
                 hasn&apos;t been paid yet. It ships once payment is complete.</>
             ) : (
               <>Thank you, <strong className="text-gray-700 dark:text-gray-200">{order.address.firstName}</strong>!
-                Your cacti are being carefully packed and will be on their way soon.</>
+                Your plants and supplies are being carefully packed and will be on their way soon.</>
             )}
           </p>
         </div>
@@ -172,7 +172,7 @@ export function OrderConfirmationPage() {
               ⏳ <strong>Payment not completed.</strong> Pay securely with UPI, card, netbanking or wallet.
             </p>
             <button onClick={handlePayNow} disabled={paying}
-              className="px-5 py-2.5 bg-cactus-600 hover:bg-cactus-700 disabled:opacity-60 text-white rounded-lg font-semibold text-sm whitespace-nowrap flex items-center gap-2 justify-center">
+              className="px-5 py-2.5 bg-terracotta-500 hover:bg-terracotta-600 disabled:opacity-60 text-white rounded-lg font-bold text-sm whitespace-nowrap flex items-center gap-2 justify-center">
               {paying
                 ? <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Opening…</>
                 : `Pay ${formatPrice(order.total)} now`}
@@ -188,10 +188,10 @@ export function OrderConfirmationPage() {
         )}
 
         {/* Order number banner */}
-        <div className="bg-cactus-50 dark:bg-cactus-950 border border-cactus-200 dark:border-cactus-800 rounded-xl px-6 py-4 flex items-center justify-between mb-5">
+        <div className="bg-forest-50 dark:bg-forest-950 border border-forest-200 dark:border-forest-800 rounded-xl px-6 py-4 flex items-center justify-between mb-5">
           <div>
-            <p className="text-xs font-semibold text-cactus-500 dark:text-cactus-400 uppercase tracking-widest mb-0.5">Order Number</p>
-            <p className="font-display text-2xl text-cactus-700 dark:text-cactus-300">{order.orderNumber}</p>
+            <p className="text-xs font-semibold text-forest-500 dark:text-forest-400 uppercase tracking-widest mb-0.5">Order Number</p>
+            <p className="font-display text-2xl text-forest-700 dark:text-forest-300">{order.orderNumber}</p>
           </div>
           <div className="text-right">
             <p className="text-xs text-gray-400 dark:text-gray-500 mb-0.5">Contact email</p>
@@ -207,11 +207,11 @@ export function OrderConfirmationPage() {
               { icon: '📧', title: 'Order updates',        desc: `We'll contact you at ${order.address.email} about this order.` },
               { icon: '📦', title: 'Packing & dispatch',   desc: 'Your order is being prepared with care — typically 1–2 business days.' },
               { icon: '🚚', title: 'Estimated delivery',   desc: `Expected by ${estimatedDelivery}` },
-              { icon: '🌵', title: 'Unbox & enjoy!',       desc: 'Follow the care guide included in your box for the best results.' },
+              { icon: '🌸', title: 'Unbox & enjoy!',       desc: 'Follow the care guide included in your box for the best results.' },
             ].map(({ icon, title, desc }, i, arr) => (
               <div key={title} className="flex gap-4">
                 <div className="flex flex-col items-center">
-                  <div className="w-9 h-9 rounded-full bg-cactus-50 dark:bg-cactus-950 flex items-center justify-center text-lg flex-shrink-0">
+                  <div className="w-9 h-9 rounded-full bg-forest-50 dark:bg-forest-950 flex items-center justify-center text-lg flex-shrink-0">
                     {icon}
                   </div>
                   {i < arr.length - 1 && <div className="w-0.5 flex-1 bg-gray-100 dark:bg-gray-800 mt-1" />}
@@ -231,10 +231,10 @@ export function OrderConfirmationPage() {
           <div className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
             {order.items.map((item) => (
               <div key={item.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                <div className="w-10 h-10 rounded-lg bg-cactus-50 dark:bg-cactus-950 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                <div className="w-10 h-10 rounded-lg bg-forest-50 dark:bg-forest-950 flex items-center justify-center flex-shrink-0 overflow-hidden">
                   {item.thumbnailUrl
                     ? <img src={item.thumbnailUrl} alt={item.name} className="w-full h-full object-cover rounded-lg" />
-                    : <span className="text-lg">🌵</span>
+                    : <span className="text-lg">🪴</span>
                   }
                 </div>
                 <div className="flex-1 min-w-0">
@@ -280,7 +280,7 @@ export function OrderConfirmationPage() {
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <button
             onClick={() => router.push('/home')}
-            className="px-8 py-3 bg-cactus-600 hover:bg-cactus-700 text-white rounded-xl font-semibold transition-colors"
+            className="px-8 py-3 bg-forest-600 hover:bg-forest-700 text-white rounded-xl font-semibold transition-colors"
           >
             Continue Shopping
           </button>
@@ -295,8 +295,8 @@ export function OrderConfirmationPage() {
         {/* Support note */}
         <p className="text-center text-xs text-gray-400 dark:text-gray-500 mt-8">
           Questions about your order? Email{' '}
-          <a href="mailto:support@cactusmart.com" className="text-cactus-600 dark:text-cactus-400 hover:underline">
-            support@cactusmart.com
+          <a href="mailto:support@pushpayan.com" className="text-forest-600 dark:text-forest-400 hover:underline">
+            support@pushpayan.com
           </a>{' '}
           with your order number.
         </p>

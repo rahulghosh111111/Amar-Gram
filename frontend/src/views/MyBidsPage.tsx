@@ -85,7 +85,7 @@ export function MyBidsPage() {
 
       {/* Page header */}
       <div className="mb-6">
-        <h1 className="font-display text-3xl text-gray-900 dark:text-white mb-1">My Bids</h1>
+        <h1 className="font-display text-3xl text-forest-600 dark:text-white mb-1">My Bids</h1>
         <p className="text-sm text-gray-500 dark:text-gray-400">Track all your auction activity in one place.</p>
       </div>
 
@@ -103,7 +103,7 @@ export function MyBidsPage() {
           >
             <p className="text-xs text-gray-400 dark:text-gray-500 mb-1">{label}</p>
             <p className="font-display text-2xl text-gray-900 dark:text-white">{value}</p>
-            <p className="text-[11px] text-cactus-600 dark:text-cactus-400 mt-0.5">{sub}</p>
+            <p className="text-[11px] text-forest-600 dark:text-forest-400 mt-0.5">{sub}</p>
           </div>
         ))}
       </div>
@@ -144,7 +144,7 @@ export function MyBidsPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Cactus</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Item</th>
                   <th className="text-right px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">My Bid</th>
                   <th className="text-right px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Current / Final</th>
                   <th className="text-center px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Status</th>
@@ -164,13 +164,13 @@ export function MyBidsPage() {
                       key={bid.auctionId}
                       className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
                     >
-                      {/* Cactus name */}
+                      {/* Item name */}
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 bg-cactus-50 dark:bg-cactus-900 rounded-lg flex items-center justify-center text-xl flex-shrink-0">
+                          <div className="w-10 h-10 bg-forest-50 dark:bg-forest-900 rounded-lg flex items-center justify-center text-xl flex-shrink-0">
                             {bid.thumbnailUrl
                               ? <img src={bid.thumbnailUrl} alt="" className="w-full h-full object-cover rounded-lg" />
-                              : '🌵'
+                              : '🪴'
                             }
                           </div>
                           <span className="font-medium text-gray-900 dark:text-white">{bid.cactusName}</span>
@@ -186,7 +186,7 @@ export function MyBidsPage() {
                       <td className="px-4 py-3 text-right">
                         <span className={cn(
                           'font-semibold',
-                          isAbove ? 'text-cactus-600 dark:text-cactus-400' : 'text-red-500',
+                          isAbove ? 'text-forest-600 dark:text-forest-400' : 'text-red-500',
                         )}>
                           {formatPrice(bid.currentBid)}
                         </span>
@@ -208,12 +208,12 @@ export function MyBidsPage() {
                           <Button
                             size="sm"
                             variant={bid.status === 'outbid' ? 'primary' : 'secondary'}
-                            onClick={() => router.push(`/cactus/${bid.cactusId}`)}
+                            onClick={() => router.push(`/product/${bid.cactusId}`)}
                           >
                             {bid.status === 'outbid' ? 'Rebid' : 'View'}
                           </Button>
                         ) : (
-                          <Button size="sm" variant="ghost" onClick={() => router.push(`/cactus/${bid.cactusId}`)}>
+                          <Button size="sm" variant="ghost" onClick={() => router.push(`/product/${bid.cactusId}`)}>
                             Details
                           </Button>
                         )}

@@ -1,4 +1,4 @@
-// server.js — CactusMart Complete Backend
+// server.js — Pushpayan Nursery backend (Express API)
 // Install deps:
 //   npm install express cors pg formidable dotenv bcryptjs jsonwebtoken cookie-parser @vercel/blob
 
@@ -52,7 +52,7 @@ const SHIPPING_COST_CENTS      = Math.round(SHIPPING_FEE * 100);
 // 'googlepay' = manual UPI transfer; the customer enters the UTR and an admin verifies it
 const PAYMENT_METHODS          = ['razorpay', 'googlepay'];
 const EMAIL_RE                 = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// Shop's UPI ID for manual UPI payments (e.g. cactusmart@okaxis). Shared with the
+// Shop's UPI ID for manual UPI payments (e.g. pushpayan@okaxis). Shared with the
 // website and the mobile app through GET /api/config, so it is set in ONE place.
 const UPI_ID = (() => {
   const v = (process.env.UPI_ID ?? '').trim();
@@ -72,7 +72,8 @@ const razorpayEnabled          = () => Boolean(RAZORPAY_KEY_ID && RAZORPAY_KEY_S
 
 // ── Small shared helpers ──
 const httpError         = (status, message) => Object.assign(new Error(message), { status });
-const formatOrderNumber = id => `CM-${String(id).padStart(6, '0')}`;
+// Order numbers shown to customers: PN-000123 (PN = Pushpayan Nursery)
+const formatOrderNumber = id => `PN-${String(id).padStart(6, '0')}`;
 const centsToNumber     = c => Math.round(c) / 100;
 const toMoney           = c => (c / 100).toFixed(2);   // paise → "123.45" for NUMERIC columns
 
@@ -399,7 +400,7 @@ app.get('/api/auth/my-orders', authenticate, async (req, res) => {
     res.json(ordersResult.rows.map(o => ({
       ...o,
       items:       itemsMap[o.id] ?? [],
-      orderNumber: `CM-${String(o.id).padStart(6,'0')}`,
+      orderNumber: formatOrderNumber(o.id),
     })));
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -478,7 +479,7 @@ app.get('/api/cactus/:id', async (req, res) => {
               COALESCE(c.rating_count,0)::int AS "ratingCount",
               cat.name AS "categoryName"
        FROM cactus c LEFT JOIN categories cat ON cat.id=c.category_id WHERE c.id=$1`, [id]);
-    if (!cactusRes.rows.length) return res.status(404).json({ error: `Cactus ${id} not found` });
+    if (!cactusRes.rows.length) return res.status(404).json({ error: `Product ${id} not found` });
 
     const mediaRes   = await pool.query(
       `SELECT id, type, url, COALESCE(sort_order,0) AS "sortOrder"
@@ -992,7 +993,7 @@ function checkoutParams(order) {
     razorpayOrderId: order.razorpay_order_id,
     amount:          Math.round(parseFloat(order.total) * 100), // paise
     currency:        CURRENCY,
-    name:            'CactusMart',
+    name:            'Pushpayan Nursery',
     description:     `Order ${formatOrderNumber(order.id)}`,
     prefill: {
       name:    `${order.first_name} ${order.last_name}`.trim(),
@@ -1245,7 +1246,7 @@ app.get('/api/orders', authenticate, async (req, res) => {
     res.json(ordersResult.rows.map(o => ({
       ...o,
       items:       map[o.id] ?? [],
-      orderNumber: `CM-${String(o.id).padStart(6,'0')}`,
+      orderNumber: formatOrderNumber(o.id),
     })));
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1420,7 +1421,7 @@ app.post('/api/admin/verify-payment', adminOnly, async (req, res) => {
 //  START
 // ════════════════════════════════════════════════════════════
 app.listen(PORT, () => {
-  console.log(`🌵 CactusMart API  →  http://localhost:${PORT}   (website: http://localhost:${WEB_PORT})`);
+  console.log(`🌸 Pushpayan API  →  http://localhost:${PORT}   (website: http://localhost:${WEB_PORT})`);
   console.log(`📁 Static files    →  ${PUBLIC_DIR}`);
   console.log(`☁️  Vercel Blob     →  ${process.env.BLOB_READ_WRITE_TOKEN ? 'ENABLED ✅' : 'NOT SET — using local fallback ⚠️'}`);
   console.log(`🔑 JWT secret set  →  ${process.env.JWT_SECRET ? 'YES ✅' : 'default dev secret (never use in production!)'}`);

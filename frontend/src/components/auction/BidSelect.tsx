@@ -40,7 +40,7 @@ export function BidSelect({ auction, selectedAmount, onAmountChange }: BidSelect
           bg-white dark:bg-gray-900
           text-gray-900 dark:text-gray-100
           rounded-lg cursor-pointer
-          focus:outline-none focus:ring-2 focus:ring-cactus-500
+          focus:outline-none focus:ring-2 focus:ring-forest-500
           transition-colors duration-150
         "
       >

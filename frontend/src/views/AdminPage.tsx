@@ -4,9 +4,10 @@
 // Complete admin page with:
 //  1. DB-connected stat widgets + revenue chart
 //  2. Full inventory table with add/edit/delete
-//  3. Add Cactus modal (name, photos, category, description, price, auction toggle)
+//  3. Add Product modal (name, photos, category, description, price, auction toggle)
 //  4. Payment Verification section (Google Pay orders awaiting approval)
 
+import { categoryEmoji } from '../utils/categoryEmoji';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { adminService, AdminStats } from '../services/adminService';
@@ -34,7 +35,7 @@ const EMPTY_FORM: CactusForm = {
 const inputCls = (err?: string) => cn(
   'w-full px-3 py-2.5 text-sm border rounded-lg bg-white dark:bg-gray-900',
   'text-gray-900 dark:text-gray-100 placeholder:text-gray-400',
-  'focus:outline-none focus:ring-2 focus:ring-cactus-500 transition-colors',
+  'focus:outline-none focus:ring-2 focus:ring-forest-500 transition-colors',
   err ? 'border-red-400' : 'border-gray-200 dark:border-gray-700',
 );
 
@@ -71,7 +72,7 @@ function ImagePreviewGrid({ files, onRemove }: { files:File[]; onRemove:(i:numbe
               className="absolute inset-0 bg-black/0 group-hover:bg-black/40 flex items-center justify-center transition-all">
               <span className="opacity-0 group-hover:opacity-100 text-white text-lg">✕</span>
             </button>
-            {i === 0 && <span className="absolute bottom-0 left-0 right-0 bg-cactus-600 text-white text-[9px] text-center py-0.5 font-medium">MAIN</span>}
+            {i === 0 && <span className="absolute bottom-0 left-0 right-0 bg-forest-600 text-white text-[9px] text-center py-0.5 font-medium">MAIN</span>}
           </div>
         ))}
         {Array.from({ length: MAX - files.length }).map((_, i) => (
@@ -94,7 +95,7 @@ interface AuditEntry { id:number; action:string; note:string|null; createdAt:str
 
 const PAY_STATUS: Record<string,{label:string;cls:string}> = {
   pending_verification: { label:'Pending Verification', cls:'bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' },
-  paid:                 { label:'Paid',                 cls:'bg-cactus-100 dark:bg-cactus-900 text-cactus-700 dark:text-cactus-300 border-cactus-200 dark:border-cactus-800' },
+  paid:                 { label:'Paid',                 cls:'bg-forest-100 dark:bg-forest-900 text-forest-700 dark:text-forest-300 border-forest-200 dark:border-forest-800' },
   rejected:             { label:'Rejected',             cls:'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800' },
 };
 
@@ -234,7 +235,7 @@ export function AdminPage() {
       const url = modalMode==='add' ? '/api/cactus' : `/api/cactus/${editTarget?.id}`;
       const res = await fetch(url, { method: modalMode==='add'?'POST':'PUT', body:fd, credentials:'include' });
       if (!res.ok) throw new Error((await res.json().catch(()=>({}))).error ?? `HTTP ${res.status}`);
-      showToast(modalMode==='add' ? '🌵 Cactus added!' : 'Cactus updated!');
+      showToast(modalMode==='add' ? '🪴 Product added!' : 'Product updated!');
       closeModal(); await Promise.all([loadInventory(), loadStats()]);
     } catch (err) { showToast(err instanceof Error ? err.message : 'Save failed', 'error'); }
     finally { setSaving(false); }
@@ -293,7 +294,7 @@ export function AdminPage() {
   if (authLoading) {
     return (
       <div className="py-20 text-center">
-        <span className="inline-block w-6 h-6 border-2 border-cactus-500 border-t-transparent rounded-full animate-spin" />
+        <span className="inline-block w-6 h-6 border-2 border-forest-500 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -301,12 +302,12 @@ export function AdminPage() {
     return (
       <div className="max-w-md mx-auto text-center py-20">
         <p className="text-5xl mb-4">🔒</p>
-        <h1 className="font-display text-2xl text-gray-900 dark:text-white mb-2">Admins only</h1>
+        <h1 className="font-display text-2xl text-forest-600 dark:text-white mb-2">Admins only</h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
           Log in with an admin account to manage the store.
         </p>
         <button onClick={() => router.push('/home')}
-          className="px-6 py-3 bg-cactus-600 text-white rounded-xl font-medium hover:bg-cactus-700 transition-colors">
+          className="px-6 py-3 bg-forest-600 text-white rounded-xl font-medium hover:bg-forest-700 transition-colors">
           Back to Home
         </button>
       </div>
@@ -322,7 +323,7 @@ export function AdminPage() {
       {/* ── Header ──────────────────────────────────────────── */}
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="font-display text-3xl text-gray-900 dark:text-white">Admin Dashboard</h1>
+          <h1 className="font-display text-3xl text-forest-600 dark:text-white">Admin Dashboard</h1>
           <p className="text-sm text-gray-400 dark:text-gray-500 mt-0.5">Manage inventory, monitor auctions, track revenue.</p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
@@ -331,8 +332,8 @@ export function AdminPage() {
             ↺ Refresh
           </button>
           <button onClick={openAdd}
-            className="flex items-center gap-1.5 px-4 py-2 bg-cactus-600 hover:bg-cactus-700 text-white text-sm font-semibold rounded-lg transition-colors">
-            + Add Cactus
+            className="flex items-center gap-1.5 px-4 py-2 bg-forest-600 hover:bg-forest-700 text-white text-sm font-semibold rounded-lg transition-colors">
+            + Add Product
           </button>
         </div>
       </div>
@@ -342,14 +343,14 @@ export function AdminPage() {
         {/* 2×2 stat grid */}
         <div className="grid grid-cols-2 gap-4">
           {/* Total Species — green accent */}
-          <div className="bg-cactus-600 rounded-xl p-5 flex flex-col justify-between min-h-[140px]">
+          <div className="bg-forest-600 rounded-xl p-5 flex flex-col justify-between min-h-[140px]">
             <div className="flex items-start justify-between">
-              <p className="text-xs font-bold text-cactus-100 uppercase tracking-widest">Total Species</p>
-              <span className="text-2xl opacity-80">🌵</span>
+              <p className="text-xs font-bold text-forest-100 uppercase tracking-widest">Total Products</p>
+              <span className="text-2xl opacity-80">🪴</span>
             </div>
-            {statsLoading ? <div className="h-10 w-16 bg-cactus-500 rounded animate-pulse mt-2" />
+            {statsLoading ? <div className="h-10 w-16 bg-forest-500 rounded animate-pulse mt-2" />
               : <p className="font-display text-5xl text-white mt-1">{stats?.totalSpecies ?? 0}</p>}
-            <p className="text-sm text-cactus-200 mt-1">{cacti.filter(c=>!c.hasAuction).length} buy-now</p>
+            <p className="text-sm text-forest-200 mt-1">{cacti.filter(c=>!c.hasAuction).length} buy-now</p>
           </div>
           {/* Live Auctions */}
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col justify-between min-h-[140px]">
@@ -359,7 +360,7 @@ export function AdminPage() {
             </div>
             {statsLoading ? <div className="h-10 w-12 bg-gray-100 dark:bg-gray-800 rounded animate-pulse mt-2" />
               : <p className="font-display text-5xl text-gray-900 dark:text-white mt-1">{stats?.liveAuctions ?? 0}</p>}
-            <p className="text-sm text-cactus-600 dark:text-cactus-400 mt-1">active right now</p>
+            <p className="text-sm text-forest-600 dark:text-forest-400 mt-1">active right now</p>
           </div>
           {/* Bids Today */}
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col justify-between min-h-[140px]">
@@ -369,7 +370,7 @@ export function AdminPage() {
             </div>
             {statsLoading ? <div className="h-10 w-12 bg-gray-100 dark:bg-gray-800 rounded animate-pulse mt-2" />
               : <p className="font-display text-5xl text-gray-900 dark:text-white mt-1">{stats?.bidsToday ?? 0}</p>}
-            <p className="text-sm text-cactus-600 dark:text-cactus-400 mt-1">{formatPrice((stats?.bidsTodayValue??0))} total value</p>
+            <p className="text-sm text-forest-600 dark:text-forest-400 mt-1">{formatPrice((stats?.bidsTodayValue??0))} total value</p>
           </div>
           {/* Registered Bidders */}
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col justify-between min-h-[140px]">
@@ -379,7 +380,7 @@ export function AdminPage() {
             </div>
             {statsLoading ? <div className="h-10 w-12 bg-gray-100 dark:bg-gray-800 rounded animate-pulse mt-2" />
               : <p className="font-display text-5xl text-gray-900 dark:text-white mt-1">{stats?.uniqueBidders ?? 0}</p>}
-            <p className="text-sm text-cactus-600 dark:text-cactus-400 mt-1">all time</p>
+            <p className="text-sm text-forest-600 dark:text-forest-400 mt-1">all time</p>
           </div>
         </div>
 
@@ -406,7 +407,7 @@ export function AdminPage() {
                       <div className="relative w-full flex items-end" style={{height:'100%'}}>
                         <div title={`${day}: ${formatPrice(revenue)} (${bidCount} bids)`}
                           style={{height:pct>0?`${pct}%`:'3px'}}
-                          className={cn('w-full rounded-t transition-all duration-500 cursor-pointer',isToday?'bg-amber-400 hover:bg-amber-500':'bg-cactus-400 dark:bg-cactus-600 hover:bg-cactus-500')}/>
+                          className={cn('w-full rounded-t transition-all duration-500 cursor-pointer',isToday?'bg-terracotta-400 hover:bg-terracotta-500':'bg-forest-400 dark:bg-forest-600 hover:bg-forest-500')}/>
                         <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex flex-col items-center pointer-events-none z-10">
                           <div className="bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-[10px] font-medium px-2 py-1 rounded whitespace-nowrap shadow">
                             {formatPrice(revenue)} · {bidCount} bid{bidCount!==1?'s':''}
@@ -414,7 +415,7 @@ export function AdminPage() {
                           <div className="w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900 dark:border-t-white"/>
                         </div>
                       </div>
-                      <span className={cn('text-[10px]',isToday?'text-amber-500 dark:text-amber-400 font-bold':'text-gray-400')}>{day}</span>
+                      <span className={cn('text-[10px]',isToday?'text-terracotta-500 dark:text-terracotta-400 font-bold':'text-gray-400')}>{day}</span>
                     </div>
                   );
                 })
@@ -436,7 +437,7 @@ export function AdminPage() {
           </div>
           <input type="text" value={search} onChange={e=>setSearch(e.target.value)}
             placeholder="Search name or category…"
-            className="w-52 px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-cactus-500"/>
+            className="w-52 px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500"/>
         </div>
         {invError && <div className="px-5 py-3 bg-red-50 dark:bg-red-950 border-b border-red-100 text-sm text-red-600 dark:text-red-400 flex items-center justify-between">⚠️ {invError}<button onClick={loadInventory} className="underline text-xs">Retry</button></div>}
         {invLoading ? (
@@ -449,7 +450,7 @@ export function AdminPage() {
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="py-16 text-center"><p className="text-4xl mb-3 opacity-30">🌵</p><p className="text-gray-400 text-sm">{search?`No cacti match "${search}"`:'No cacti yet — add one!'}</p></div>
+          <div className="py-16 text-center"><p className="text-4xl mb-3 opacity-30">🪴</p><p className="text-gray-400 text-sm">{search?`No products match "${search}"`:'No products yet — add one!'}</p></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -465,8 +466,8 @@ export function AdminPage() {
                   <tr key={c.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg flex-shrink-0 overflow-hidden bg-cactus-50 dark:bg-cactus-950 flex items-center justify-center">
-                          {c.thumbnailUrl?<img src={c.thumbnailUrl} alt="" className="w-full h-full object-cover"/>:<span>🌵</span>}
+                        <div className="w-10 h-10 rounded-lg flex-shrink-0 overflow-hidden bg-forest-50 dark:bg-forest-950 flex items-center justify-center">
+                          {c.thumbnailUrl?<img src={c.thumbnailUrl} alt="" className="w-full h-full object-cover"/>:<span>{categoryEmoji(c.categoryName)}</span>}
                         </div>
                         <div>
                           <p className="font-medium text-gray-900 dark:text-white">{c.name}</p>
@@ -490,12 +491,12 @@ export function AdminPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
-                        <button onClick={()=>router.push(`/cactus/${c.id}`)} title="View"
+                        <button onClick={()=>router.push(`/product/${c.id}`)} title="View"
                           className="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 transition-colors">
                           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                         </button>
                         <button onClick={()=>openEdit(c)} title="Edit"
-                          className="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-cactus-50 dark:hover:bg-cactus-900 hover:border-cactus-300 text-gray-500 hover:text-cactus-600 transition-colors">
+                          className="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-forest-50 dark:hover:bg-forest-900 hover:border-forest-300 text-gray-500 hover:text-forest-600 transition-colors">
                           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                         </button>
                         <button onClick={()=>handleDelete(c.id,c.name)} disabled={deleteId===c.id} title="Delete"
@@ -583,7 +584,7 @@ export function AdminPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <span className="font-mono text-sm font-semibold text-gray-900 dark:text-white">
-                      CM-{String(order.id).padStart(6,'0')}
+                      PN-{String(order.id).padStart(6,'0')}
                     </span>
                     <PayStatusBadge status={order.paymentStatus}/>
                   </div>
@@ -593,7 +594,7 @@ export function AdminPage() {
                     {order.email}
                   </p>
                   <div className="flex items-center gap-4 mt-1 flex-wrap">
-                    <span className="text-sm font-semibold text-cactus-700 dark:text-cactus-400">{formatPrice(order.total)}</span>
+                    <span className="text-sm font-semibold text-forest-700 dark:text-forest-400">{formatPrice(order.total)}</span>
                     <span className="text-xs text-gray-400">{new Date(order.createdAt).toLocaleString()}</span>
                     {order.transactionId && (
                       <span className="text-xs font-mono bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded text-gray-600 dark:text-gray-400">
@@ -608,7 +609,7 @@ export function AdminPage() {
                     {isExpanded?'Hide ▲':'Details ▼'}
                   </button>
                   <button onClick={()=>handleVerify(order.id,'approved')} disabled={!!acting||isDone}
-                    className="px-4 py-1.5 text-xs font-semibold bg-cactus-600 hover:bg-cactus-700 disabled:opacity-50 text-white rounded-lg transition-colors flex items-center gap-1.5">
+                    className="px-4 py-1.5 text-xs font-semibold bg-forest-600 hover:bg-forest-700 disabled:opacity-50 text-white rounded-lg transition-colors flex items-center gap-1.5">
                     {acting===order.id?<span className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"/>:'✓'}
                     Approve
                   </button>
@@ -686,7 +687,7 @@ export function AdminPage() {
                         <textarea rows={2} placeholder="e.g. Transaction ID not found in bank records…"
                           value={rejectNotes[order.id]??''}
                           onChange={e=>setRejectNotes(prev=>({...prev,[order.id]:e.target.value}))}
-                          className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-cactus-500 resize-none"/>
+                          className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500 resize-none"/>
                       </div>
 
                       {/* Audit log */}
@@ -696,7 +697,7 @@ export function AdminPage() {
                           <div className="flex flex-col gap-1.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-3">
                             {auditLogs[order.id].map(entry=>(
                               <div key={entry.id} className="flex items-start gap-2 text-xs">
-                                <span className={cn('font-bold mt-0.5',entry.action==='approved'?'text-cactus-600 dark:text-cactus-400':'text-red-500')}>
+                                <span className={cn('font-bold mt-0.5',entry.action==='approved'?'text-forest-600 dark:text-forest-400':'text-red-500')}>
                                   {entry.action==='approved'?'✓':'✕'}
                                 </span>
                                 <span className="font-medium text-gray-700 dark:text-gray-300 capitalize">{entry.action}</span>
@@ -710,7 +711,7 @@ export function AdminPage() {
                       )}
 
                       {isDone && (
-                        <div className="p-3 bg-cactus-50 dark:bg-cactus-950 border border-cactus-100 dark:border-cactus-900 rounded-lg text-sm text-cactus-700 dark:text-cactus-300 font-medium text-center">
+                        <div className="p-3 bg-forest-50 dark:bg-forest-950 border border-forest-100 dark:border-forest-900 rounded-lg text-sm text-forest-700 dark:text-forest-300 font-medium text-center">
                           ✓ Action completed — removing from queue…
                         </div>
                       )}
@@ -734,10 +735,10 @@ export function AdminPage() {
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 dark:border-gray-800 flex-shrink-0">
               <div>
                 <h2 className="font-display text-xl text-gray-900 dark:text-white">
-                  {modalMode==='add' ? '🌵 Add New Cactus' : `Edit "${editTarget?.name}"`}
+                  {modalMode==='add' ? '🪴 Add New Product' : `Edit "${editTarget?.name}"`}
                 </h2>
                 <p className="text-xs text-gray-400 mt-0.5">
-                  {modalMode==='add' ? 'Fill in the details to list a new species.' : 'Update the cactus information below.'}
+                  {modalMode==='add' ? 'Fill in the details to list a new product.' : 'Update the product information below.'}
                 </p>
               </div>
               <button onClick={closeModal}
@@ -746,7 +747,7 @@ export function AdminPage() {
 
             <div className="overflow-y-auto flex-1 px-6 py-5 flex flex-col gap-5">
               <Field label="Name" required error={formErrors.name}>
-                <input type="text" placeholder="e.g. Golden Barrel Cactus" value={form.name}
+                <input type="text" placeholder="e.g. Grafted Alphonso Mango Sapling" value={form.name}
                   onChange={e=>setForm({...form,name:e.target.value})} className={inputCls(formErrors.name)}/>
               </Field>
 
@@ -757,7 +758,7 @@ export function AdminPage() {
                   className={cn('w-full py-2.5 border-2 border-dashed rounded-lg text-sm font-medium transition-colors',
                     imageFiles.length>=5
                       ? 'border-gray-200 dark:border-gray-700 text-gray-300 dark:text-gray-600 cursor-not-allowed'
-                      : 'border-cactus-300 dark:border-cactus-700 text-cactus-600 dark:text-cactus-400 hover:bg-cactus-50 dark:hover:bg-cactus-950 cursor-pointer')}>
+                      : 'border-forest-300 dark:border-forest-700 text-forest-600 dark:text-forest-400 hover:bg-forest-50 dark:hover:bg-forest-950 cursor-pointer')}>
                   {imageFiles.length>=5 ? '5/5 photos uploaded' : '+ Upload Photos'}
                 </button>
                 {modalMode==='edit' && <p className="text-[11px] text-gray-400 mt-1">Leave empty to keep existing photos.</p>}
@@ -770,8 +771,8 @@ export function AdminPage() {
                 </select>
               </Field>
 
-              <Field label="Description" hint="Describe the species, care requirements, origin, etc.">
-                <textarea rows={3} placeholder="A magnificent columnar cactus native to the Sonoran Desert…"
+              <Field label="Description" hint="Describe the plant or product: size, variety, care needs, material, etc.">
+                <textarea rows={3} placeholder="Healthy grafted sapling, 2–3 ft tall. Starts fruiting in 2–3 years…"
                   value={form.description} onChange={e=>setForm({...form,description:e.target.value})}
                   className={inputCls()+' resize-none'}/>
               </Field>
@@ -798,7 +799,7 @@ export function AdminPage() {
                   <div>
                     <p className={cn('text-sm font-semibold',form.forAuction?'text-red-700 dark:text-red-300':'text-gray-700 dark:text-gray-300')}>🔨 Enable Live Auction</p>
                     <p className={cn('text-xs mt-0.5',form.forAuction?'text-red-500':'text-gray-400')}>
-                      {form.forAuction?'This cactus will be listed for bidding.':'Toggle on to list for auction instead of direct purchase.'}
+                      {form.forAuction?'This product will be listed for bidding.':'Toggle on to list for auction instead of direct purchase.'}
                     </p>
                   </div>
                   <div className={cn('w-11 h-6 rounded-full relative transition-colors flex-shrink-0',form.forAuction?'bg-red-500':'bg-gray-300 dark:bg-gray-600')}>
@@ -837,7 +838,7 @@ export function AdminPage() {
             <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 dark:border-gray-800 flex-shrink-0 bg-gray-50 dark:bg-gray-800/50 rounded-b-2xl">
               <p className="text-xs text-gray-400">
                 {modalMode==='add'&&imageFiles.length===0&&<span className="text-amber-500">⚠ No photos selected</span>}
-                {imageFiles.length>0&&<span className="text-cactus-600 dark:text-cactus-400">{imageFiles.length} photo{imageFiles.length>1?'s':''} ready</span>}
+                {imageFiles.length>0&&<span className="text-forest-600 dark:text-forest-400">{imageFiles.length} photo{imageFiles.length>1?'s':''} ready</span>}
               </p>
               <div className="flex items-center gap-3">
                 <button onClick={closeModal}
@@ -845,10 +846,10 @@ export function AdminPage() {
                   Cancel
                 </button>
                 <button onClick={handleSave} disabled={saving}
-                  className="px-5 py-2 bg-cactus-600 hover:bg-cactus-700 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors flex items-center gap-2">
+                  className="px-5 py-2 bg-forest-600 hover:bg-forest-700 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors flex items-center gap-2">
                   {saving
                     ? <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"/>Saving…</>
-                    : modalMode==='add' ? '🌵 Add Cactus' : 'Save Changes'
+                    : modalMode==='add' ? '🪴 Add Product' : 'Save Changes'
                   }
                 </button>
               </div>
