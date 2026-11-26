@@ -8,15 +8,18 @@ import { ToastProvider }     from '@/context/ToastContext';
 import { AuthProvider }      from '@/context/AuthContext';
 import { AuthModalProvider } from '@/context/AuthModalContext';
 import { CartProvider }      from '@/context/CartContext';
+import { LiveProvider }      from '@/context/LiveContext';
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider>
       <ToastProvider>
         <AuthProvider>
-          <AuthModalProvider>
-            <CartProvider>{children}</CartProvider>
-          </AuthModalProvider>
+          <LiveProvider>
+            <AuthModalProvider>
+              <CartProvider>{children}</CartProvider>
+            </AuthModalProvider>
+          </LiveProvider>
         </AuthProvider>
       </ToastProvider>
     </ThemeProvider>

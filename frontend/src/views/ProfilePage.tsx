@@ -2,6 +2,8 @@
 
 // src/views/ProfilePage.tsx
 import { useEffect, useState } from 'react';
+import { ORDER_STATUS } from '../utils/orderStatus';
+import { formatDay } from '../utils/http';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth }      from '../context/AuthContext';
 import { useAuthModal } from '../context/AuthModalContext';
@@ -11,7 +13,7 @@ import { formatPrice } from '@/utils/money';
 
 interface MyBid { id:number; myAmount:number; currentPrice:number; endsAt:string; isActive:boolean; cactusId:number; cactusName:string; thumbnailUrl:string|null; status:'winning'|'outbid'|'won'|'lost'; placedAt:string; }
 interface OrderItem { name:string; quantity:number; unitPrice:number; thumbnailUrl:string|null; }
-interface MyOrder { id:number; orderNumber:string; status:string; orderStatus:string; paymentStatus:string; total:number; paymentMethod:string; transactionId:string|null; rejectionNote:string|null; createdAt:string; items:OrderItem[]; }
+interface MyOrder { id:number; orderNumber:string; status:string; orderStatus:string; paymentStatus:string; total:number; paymentMethod:string; transactionId:string|null; rejectionNote:string|null; createdAt:string; estimatedDelivery:string|null; items:OrderItem[]; }
 type Tab = 'bids' | 'orders';
 
 const STATUS_CFG: Record<string,{label:string;cls:string}> = {
@@ -26,7 +28,7 @@ const ORDER_STATUS_CFG: Record<string,{label:string;cls:string}> = {
   payment_failed:       { label:'Payment Failed',       cls:'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300' },
   processing:           { label:'Processing',           cls:'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300' },
   shipped:              { label:'Shipped',              cls:'bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300' },
-  delivered:            { label:'Delivered',            cls:'bg-forest-100 dark:bg-forest-900 text-forest-700 dark:text-forest-300' },
+  ...ORDER_STATUS,
 };
 const PAY_STATUS_CFG: Record<string,{label:string;cls:string}> = {
   paid:                 { label:'Paid',                 cls:'bg-forest-100 dark:bg-forest-900 text-forest-700 dark:text-forest-300' },
@@ -153,6 +155,9 @@ export function ProfilePage() {
                   <div className="flex items-center gap-4">
                     <div><p className="text-xs text-gray-400 mb-0.5">Order</p><p className="font-semibold text-gray-900 dark:text-white font-mono">{order.orderNumber}</p></div>
                     <div><p className="text-xs text-gray-400 mb-0.5">Date</p><p className="text-sm text-gray-600 dark:text-gray-400">{new Date(order.createdAt).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</p></div>
+                    {order.estimatedDelivery && order.orderStatus!=='delivered' && (
+                      <div className="hidden sm:block"><p className="text-xs text-gray-400 mb-0.5">Arrives</p><p className="text-sm font-medium text-forest-700 dark:text-forest-300">{formatDay(order.estimatedDelivery,{year:undefined})}</p></div>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 flex-wrap justify-end">
                     <Badge status={order.orderStatus??order.status} map={ORDER_STATUS_CFG} />
@@ -183,6 +188,10 @@ export function ProfilePage() {
                   </div>
                 )}
                 <div className="px-5 py-4 flex flex-col gap-3">
+                  <button onClick={()=>router.push(`/track/${order.id}`)}
+                    className="self-start flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-forest-300 dark:border-forest-700 text-forest-700 dark:text-forest-300 text-xs font-semibold hover:bg-forest-50 dark:hover:bg-forest-950 transition-colors">
+                    📍 Track order
+                  </button>
                   {order.items.map((item,i)=>(
                     <div key={i} className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-lg bg-forest-50 dark:bg-forest-950 flex-shrink-0 overflow-hidden flex items-center justify-center">{item.thumbnailUrl?<img src={item.thumbnailUrl} alt="" className="w-full h-full object-cover"/>:<span>🌵</span>}</div>

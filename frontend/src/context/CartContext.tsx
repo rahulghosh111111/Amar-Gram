@@ -20,6 +20,7 @@ export interface CartItem {
   price:        number;
   thumbnailUrl: string | null;
   quantity:     number;
+  inStock?:     boolean;   // false = sold out since it was added
 }
 
 type CartAction =
@@ -100,6 +101,7 @@ function dbRowToCartItem(row: any): CartItem {
     price:        row.price,
     thumbnailUrl: row.thumbnailUrl ?? null,
     quantity:     row.quantity,
+    inStock:      row.inStock !== false,
   };
 }
 
@@ -168,10 +170,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
           method: 'POST',
           body: JSON.stringify({ cactusId: item.id, quantity: 1 }),
         });
-      } catch {
+      } catch (err) {
         // Rollback on failure
         dispatch({ type: 'REMOVE', payload: { id: item.id } });
-        throw new Error('Failed to add to cart');
+        throw new Error(err instanceof Error ? err.message : 'Failed to add to cart');
       }
     }
   }, [isLoggedIn]);

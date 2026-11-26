@@ -40,6 +40,30 @@ services:
         sync: false
       - key: BLOB_READ_WRITE_TOKEN   # recommended: Vercel Blob token, so uploaded product photos survive restarts
         sync: false
+      # ── Email (needed for sign-up codes, restock alerts and new-order emails) ──
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER          # e.g. the shop's Gmail address
+        sync: false
+      - key: SMTP_PASS          # a Gmail App Password, not the normal password
+        sync: false
+      - key: ADMIN_NOTIFY_EMAIL # optional: who gets new-order emails (default: admin accounts)
+        sync: false
+      # ── Delivery area, WhatsApp and Google sign-in (optional) ──
+      - key: NURSERY_LAT        # nursery position from Google Maps; empty = no 40 km check
+        sync: false
+      - key: NURSERY_LNG
+        sync: false
+      - key: DELIVERY_RADIUS_KM
+        value: "40"
+      - key: WHATSAPP_NUMBER    # e.g. 919876543210
+        sync: false
+      - key: GOOGLE_CLIENT_ID   # Google Cloud OAuth client (README: "Sign in with Google")
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
       # ── Shop rules (₹) ──
       - key: SHIPPING_FREE_FROM
         value: "999"

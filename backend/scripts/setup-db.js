@@ -26,6 +26,7 @@ const MIGRATIONS = [
   'payment-migration.sql',
   'razorpay-migration.sql',
   'pushpayan-catalog-migration.sql',
+  'delivery-features-migration.sql',
 ];
 
 const DB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'database');

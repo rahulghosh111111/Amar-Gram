@@ -285,6 +285,12 @@ export function OrderConfirmationPage() {
             Continue Shopping
           </button>
           <button
+            onClick={() => router.push(`/track/${orderId}`)}
+            className="px-8 py-3 border-2 border-forest-600 text-forest-700 dark:text-forest-300 rounded-xl font-semibold hover:bg-forest-50 dark:hover:bg-forest-950 transition-colors"
+          >
+            📍 Track Order
+          </button>
+          <button
             onClick={() => router.push('/profile?tab=orders')}
             className="px-8 py-3 border-2 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 rounded-xl font-semibold hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
           >

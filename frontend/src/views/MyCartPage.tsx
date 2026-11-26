@@ -113,6 +113,9 @@ export function MyCartPage() {
                     <div>
                       <p className="font-medium text-gray-900 dark:text-white truncate">{item.name}</p>
                       <p className="text-xs text-forest-600 dark:text-forest-400 mt-0.5">{item.categoryName}</p>
+                      {item.inStock === false && (
+                        <p className="text-xs font-semibold text-red-600 dark:text-red-400 mt-1">Out of stock: please remove it to check out</p>
+                      )}
                     </div>
                     <button
                       onClick={() => { removeFromCart(item.id); showToast(`${item.name} removed.`); }}
@@ -195,7 +198,8 @@ export function MyCartPage() {
 
             <button
               onClick={() => router.push('/checkout')}
-              className="w-full py-3.5 rounded-xl bg-forest-600 hover:bg-forest-700 active:bg-forest-800 text-white font-semibold text-base transition-all duration-200 shadow-sm hover:shadow-md mt-1"
+              disabled={items.some(i => i.inStock === false)}
+              className="w-full py-3.5 rounded-xl bg-forest-600 hover:bg-forest-700 active:bg-forest-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-base transition-all duration-200 shadow-sm hover:shadow-md mt-1"
             >
               Proceed to Checkout →
             </button>

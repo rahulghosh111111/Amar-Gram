@@ -13,11 +13,17 @@ export interface StoreConfig {
   taxRate:          number;
   onlinePayments:   boolean;
   razorpayKeyId:    string | null;
+  googleSignIn:     boolean;         // "Continue with Google" is set up
+  googleStartUrl:   string | null;
+  deliveryCheck:    boolean;         // the 40 km check is on (nursery location set)
+  deliveryRadiusKm: number;
+  whatsappNumber:   string | null;   // digits with country code
 }
 
 export const DEFAULT_STORE_CONFIG: StoreConfig = {
   currency: 'INR', shippingFreeFrom: 999, shippingFee: 99, taxRate: 0,
   onlinePayments: false, razorpayKeyId: null,
+  googleSignIn: false, googleStartUrl: null, deliveryCheck: false, deliveryRadiusKm: 40, whatsappNumber: null,
 };
 
 let cached: Promise<StoreConfig> | null = null;

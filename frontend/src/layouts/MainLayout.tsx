@@ -28,7 +28,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
         onClose={() => setSidebarOpen(false)}
       />
 
-      <div className={`flex flex-col flex-1 transition-all duration-300 ${
+      <div className={`flex flex-col flex-1 min-w-0 transition-all duration-300 ${
         sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-60'
       }`}>
         <Header

@@ -16,6 +16,11 @@ const BREADCRUMBS: Record<string, { root: string; page: string }> = {
   '/auctions':   { root: 'Pushpayan', page: 'Live Auctions' },
   '/my-bids':    { root: 'Pushpayan', page: 'My Bids' },
   '/admin':      { root: 'Pushpayan', page: 'Admin Dashboard' },
+  '/track':      { root: 'My Orders', page: 'Track Order' },
+  '/deliveries': { root: 'Pushpayan', page: 'My Deliveries' },
+  '/checkout':   { root: 'Pushpayan', page: 'Checkout' },
+  '/my-cart':    { root: 'Pushpayan', page: 'My Cart' },
+  '/profile':    { root: 'Pushpayan', page: 'My Profile' },
 };
 
 // The top navigation bar, in the brand's Deep Forest Green.

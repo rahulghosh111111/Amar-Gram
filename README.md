@@ -11,8 +11,22 @@ Online shop for Pushpayan Nursery, selling in Indian rupees (₹):
 5. **Gardening Supplies**: potting mixes, organic manure/vermicompost, fertilisers and basic tools
 
 Catalogue, cart, checkout with **Razorpay** online payments (UPI / Google Pay, cards,
-netbanking, wallets), live auctions, and an admin dashboard. A separate mobile app
-([CactusMart-MobileApp](https://github.com/rahulghosh111111/CactusMart-MobileApp)) uses the
+netbanking, wallets), live auctions, and an admin dashboard. Also:
+
+- **Sign in with Google**, or register with a Gmail address + strong password confirmed by a
+  6-digit email code
+- **Delivery within 40 km** of the nursery, checked at checkout (typed address or the
+  customer's current location)
+- **Out of Stock** switch per product, with **Notify me** and an automatic back-in-stock email
+  whose Shop Now button opens the product in the app (or on the website)
+- **Order tracking** for customers: 6-stage timeline, delivery date, the delivery person's
+  name and mobile, and a WhatsApp help button with the order ID
+- **Orders** on the admin dashboard (counts for today, to verify, to deliver…), a new-order
+  email to the shop, and **delivery staff** who mark orders delivered from their phone;
+  every change shows up live for the customer and the admin
+
+A separate mobile app
+([Pushpayan-MobileApp](https://github.com/rahulghosh111111/Pushpayan-MobileApp)) uses the
 same backend.
 
 The project started life as "CactusMart". Some names inside the code still say so and are
@@ -70,6 +84,11 @@ template with an explanation of every line; `npm run setup` copies it for you th
 | `SHIPPING_FEE` | `99` | Shipping fee below that (₹) |
 | `TAX_RATE` | `0` | Fraction, e.g. `0.05` = 5%. `0` hides the tax line. Ask your accountant about GST. |
 | `UPI_ID` | empty | Your UPI ID (name@bank) for manual UPI payments, shown in the mobile app |
+| `NURSERY_LAT`, `NURSERY_LNG` | empty | The nursery's map position (Google Maps → right-click → copy the numbers). Empty = no distance check. |
+| `DELIVERY_RADIUS_KM` | `40` | Orders are accepted only within this distance of the nursery |
+| `WHATSAPP_NUMBER` | empty | Nursery WhatsApp number with country code, digits only (e.g. `919876543210`) |
+| `ADMIN_NOTIFY_EMAIL` | admin accounts | Who gets an email for every new order (comma-separated) |
+| `SHOP_TIMEZONE` | `Asia/Kolkata` | Time zone for "orders today" |
 
 The website and the app read these from the backend (`GET /api/config`), so they always
 match what the server charges.
@@ -81,7 +100,8 @@ match what the server charges.
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Razorpay API keys. Without them checkout shows "payments not set up". |
 | `RAZORPAY_WEBHOOK_SECRET` | Verifies Razorpay webhook calls (needed once the site is online) |
 | `BLOB_READ_WRITE_TOKEN` | Store uploaded photos in Vercel Blob instead of `backend/public/images` |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | Payment approved/rejected emails |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | Sign-up codes, back-in-stock alerts, new-order and delivery emails, payment approved/rejected emails. **Needed online**: without it nobody can sign up with Gmail + password. Locally the sign-up code is printed in the backend's terminal. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Continue with Google". See [Sign in with Google](#sign-in-with-google). Without them the button is hidden. |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | Payment approved/rejected SMS |
 
 When everything is online, put the same settings in your hosting provider's environment
@@ -136,8 +156,13 @@ PoojaNew/
 ├── backend/                    Node.js + Express API
 │   ├── .env                    ← ALL settings (private, not in git)
 │   ├── .env.example            Template explaining every setting
-│   ├── server.js               All API routes, auth, payments, uploads
-│   ├── notify.js               Email/SMS for payment approvals (optional)
+│   ├── server.js               Catalogue, cart, orders, payments, uploads, login
+│   ├── accounts.js             Gmail + email-code sign-up, Google sign-in
+│   ├── stock.js                Out of Stock switch, Notify me, back-in-stock emails
+│   ├── fulfilment.js           Tracking, admin orders, delivery staff, 40 km check
+│   ├── geo.js                  Distance + address lookup (OpenStreetMap)
+│   ├── live.js                 Live updates to open pages (Server-Sent Events)
+│   ├── notify.js               All emails (and optional SMS)
 │   └── scripts/                setup-db.js, localdb.js (private database), make-admin.js
 ├── frontend/                   Next.js website
 │   ├── next.config.mjs         Forwards /api to the backend + legacy URL redirects
@@ -203,8 +228,10 @@ Inside `frontend`: `npm run dev`, `npm run build`, `npm start` (all use `WEB_POR
 | Access | Endpoints |
 |--------|-----------|
 | Public | `GET /api/ping` · `GET /api/config` (currency, shipping, tax, UPI ID, public Razorpay key) · `POST /api/payments/razorpay/webhook` (signature-checked) · `GET /api/categories` · `GET /api/cactus` · `GET /api/cactus/:id` · `GET /api/auctions/active` · `GET /api/auction/:cactusId` · `GET /api/auction/history/:cactusId` · `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/logout` |
-| Logged in | `GET /api/auth/me` · `GET /api/auth/my-bids` · `GET /api/auth/my-orders` · `POST /api/auction/bid` · `/api/cart` (GET, POST, PUT, DELETE) · `POST /api/orders` · `GET /api/orders` · `GET /api/orders/:id` (own orders only) · `POST /api/orders/:id/pay` · `POST /api/payments/razorpay/verify` |
-| Admin | `POST/PUT/DELETE /api/cactus` · `GET /api/admin/stats` · `GET /api/admin/pending-payments` · `GET /api/admin/payment-audit/:orderId` · `POST /api/admin/verify-payment` · `GET /api/debug/images` |
+| Sign-in | `POST /api/auth/register` (emails a code) · `POST /api/auth/register/verify` · `POST /api/auth/register/resend` · `GET /api/auth/google/start` · `GET /api/auth/google/callback` · `POST /api/auth/google/exchange` (app) |
+| Logged in | `GET /api/auth/me` · `GET /api/auth/my-bids` · `GET /api/auth/my-orders` · `POST /api/auction/bid` · `/api/cart` (GET, POST, PUT, DELETE) · `POST /api/orders` · `GET /api/orders` · `GET /api/orders/:id` (own orders only) · `GET /api/orders/:id/tracking` (only the customer who ordered) · `POST /api/orders/:id/pay` · `POST /api/payments/razorpay/verify` · `POST /api/delivery/check` · `GET/POST/DELETE /api/cactus/:id/notify-me` · `GET /api/events` (live updates) |
+| Delivery staff | `GET /api/delivery/orders` · `POST /api/delivery/orders/:id/delivered` |
+| Admin | `POST/PUT/DELETE /api/cactus` · `POST /api/admin/cactus/:id/stock` · `POST /api/admin/cactus/:id/notify-subscribers` · `GET /api/admin/stock-alerts` · `GET /api/admin/orders` · `PATCH /api/admin/orders/:id` · `GET/POST/DELETE /api/admin/delivery-people` · `GET /api/admin/stats` · `GET /api/admin/pending-payments` · `GET /api/admin/payment-audit/:orderId` · `POST /api/admin/verify-payment` · `GET /api/debug/images` |
 
 Security rules the API enforces:
 - Admin routes check the user's role **in the database** on every request.
@@ -215,6 +242,60 @@ Security rules the API enforces:
 - Manual UPI orders (`paymentMethod: "googlepay"` + UTR, used by the mobile app) stay
   `pending_verification` until an admin approves or rejects them. Every decision is
   written to `payment_audit`.
+
+## Orders, delivery and tracking
+
+- **How the admin sees orders.** The Admin Dashboard has an **Orders** section: tiles count
+  orders placed *today*, Google Pay orders waiting for a *payment check*, paid orders *to
+  deliver*, *delivered*, *not paid* (Razorpay window closed) and *all*. Click a tile to filter,
+  click an order to open it. It updates by itself when an order comes in (with a 🛎️ pop-up),
+  and the shop also gets an email for every new order (`ADMIN_NOTIFY_EMAIL`, needs SMTP).
+- **Stages.** For a paid order the admin picks the stage: Order Confirmed → Nursery Quality
+  Check → Safely Packed → Out for Delivery (or Ready for Pickup) → Delivered. Plant Care Tips
+  unlock for the customer once it's delivered. The admin also sets the **estimated delivery
+  date** and the **delivery person** at any time.
+- **Delivery staff.** Add people under **Delivery Staff** (name, email, mobile). Customers see
+  only the name and mobile, never the email. The person signs in with that email (Google, or
+  Gmail + password) and gets **My Deliveries**, with the address, phone, products, a Maps link
+  and **Mark as Delivered**. They also get an email when an order is assigned to them.
+- **Live updates.** The website keeps one connection open (`GET /api/events`), so the
+  customer's tracking page and the admin page change the moment something happens. The app
+  refreshes those screens every few seconds.
+- **40 km rule.** Checkout finds the address on the map (PIN code first, then the street) or
+  uses the customer's current location, and refuses addresses further than
+  `DELIVERY_RADIUS_KM` from `NURSERY_LAT`/`NURSERY_LNG`. The server checks again when the
+  order is placed. Distances are straight-line ("as the crow flies").
+- **Out of stock.** The Stock switch in the inventory table marks a product Out of Stock:
+  customers see a badge and **Notify me** instead of Buy, and it can't be added to the cart or
+  ordered. Switching it back to In Stock emails everyone waiting; **🔔 Notify** sends it again.
+
+## Sign in with Google
+
+The website and the app share one Google "OAuth client". Create it once:
+
+1. Open [console.cloud.google.com](https://console.cloud.google.com), sign in with the shop's
+   Google account and create a project (e.g. *Pushpayan*).
+2. Go to **Google Auth Platform** (APIs & Services → OAuth consent screen) → **Get started**.
+   App name *Pushpayan Nursery*, your support email, audience **External**, then finish.
+3. **Clients → Create client** → type **Web application**, name *Pushpayan website*.
+4. Under **Authorized redirect URIs** add, exactly:
+   - `http://localhost:5173/api/auth/google/callback` (on your computer; use your `WEB_PORT`)
+   - `https://<your-website>/api/auth/google/callback` once it's online
+     (e.g. `https://pushpayan.vercel.app/api/auth/google/callback`)
+5. **Create**, then copy the **Client ID** and **Client secret** into `backend/.env` as
+   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (and into Render when hosted). Restart
+   `npm run dev`. The backend prints `🔐 Google sign-in → ON (callback …)`; that callback must
+   match one of the redirect URIs exactly.
+6. Under **Audience**, the app starts in *Testing*: only the test users you list can sign in.
+   Add your own Gmail to try it, then press **Publish app** so every customer can use it
+   (name, email and profile picture need no Google review).
+
+If Google says *"The OAuth client was not found"* or *invalid_client*, the Client ID is wrong
+or missing. *"redirect_uri_mismatch"* means step 4 doesn't match the printed callback.
+
+The mobile app signs in through the website's address, so its Google button works once the
+website is online over `https://` (Google doesn't accept Wi-Fi addresses like
+`http://192.168.x.x`).
 
 ## Payments with Razorpay
 

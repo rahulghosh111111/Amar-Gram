@@ -99,7 +99,8 @@ npm --prefix backend run make-admin -- someone@example.com --revoke
 | Backend hosting (Render, Railway, Fly.io, a VPS) | Runs the Express API | When going live |
 | Vercel | Runs the Next.js frontend, plus Blob storage for images | When going live |
 | Razorpay | Online payments (UPI, cards, netbanking, wallets) | Now, in Test Mode; KYC before real money |
-| SMTP (Gmail App Password, Brevo, Resend…) | Payment emails | Optional |
+| SMTP (Gmail App Password, Brevo, Resend…) | Sign-up codes, restock alerts, order and payment emails | Before going live (sign-up needs it) |
+| Google Cloud (OAuth client) | "Continue with Google" on the website and app | Optional; README → "Sign in with Google" |
 | Twilio | Payment SMS | Optional |
 | Domain registrar | Your own web address | Optional |
 
@@ -133,11 +134,13 @@ doesn't have yet:
   the server never applied them. Add them on the server if you want discounts.
 - **The manual Google Pay (UTR) flow still exists on the server** for the mobile app. An
   admin approves those payments in the Admin Dashboard.
-- **No login rate limit**, password reset or email verification.
+- **No password reset** and no rate limit on the login form. (New accounts must confirm their
+  Gmail with an emailed code; sign-up and code checks are rate-limited.)
 - **Error responses include raw database messages.** Hide them in production.
 - **Auctions:** the server only checks that a bid beats the current price, not the bid
   increment. Auctions never "close" or create an order for the winner.
-- **No order emails** are sent by Pushpayan itself. Razorpay sends its own payment receipt.
+- **Customers get no email on each stage change.** They see it live on the tracking page.
+  The shop gets a new-order email, and delivery staff get an email when assigned.
 - **Product photos.** The demo catalogue (22 nursery products) has no photos. Upload real
   ones from the Admin dashboard, and fix the names, prices and descriptions to match your
   stock. The old hot-linked cactus photos and placeholder video were removed.

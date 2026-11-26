@@ -6,6 +6,8 @@
 //  2. Full inventory table with add/edit/delete
 //  3. Add Product modal (name, photos, category, description, price, auction toggle)
 //  4. Payment Verification section (Google Pay orders awaiting approval)
+//  5. Orders (counts, stage, delivery date, delivery person) — live
+//  6. Delivery staff, and In Stock / Out of Stock with "Notify" for products
 
 import { categoryEmoji } from '../utils/categoryEmoji';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -18,6 +20,8 @@ import { useToast } from '../context/ToastContext';
 import { useAuth }  from '../context/AuthContext';
 import { cn }       from '../utils/cn';
 import { formatPrice } from '@/utils/money';
+import { jsonFetch } from '../utils/http';
+import { OrdersPanel, DeliveryStaffPanel, type DeliveryPerson } from '../components/admin/FulfilmentPanels';
 
 // ── Types ─────────────────────────────────────────────────────
 type ModalMode = 'add' | 'edit' | null;
@@ -176,9 +180,48 @@ export function AdminPage() {
     finally { setPvLoading(false); }
   }, []);
 
+  // ── Stock alerts ("Notify me" counts) and delivery staff ──
+  const [alerts,    setAlerts]    = useState<Record<number, number>>({});
+  const [stockBusy, setStockBusy] = useState<number | null>(null);
+  const [people,    setPeople]    = useState<DeliveryPerson[]>([]);
+  const loadAlerts = useCallback(async () => { try { setAlerts(await jsonFetch('/api/admin/stock-alerts')); } catch { /* shown as 0 */ } }, []);
+  const loadPeople = useCallback(async () => { try { setPeople(await jsonFetch('/api/admin/delivery-people')); } catch { /* empty list */ } }, []);
+
+  const toggleStock = async (c: CactusListItem) => {
+    const next = c.inStock === false;
+    setStockBusy(c.id);
+    try {
+      const r = await jsonFetch<{ notified: number; emailReady: boolean }>(`/api/admin/cactus/${c.id}/stock`, { method: 'POST', json: { inStock: next } });
+      setCacti(prev => prev.map(x => (x.id === c.id ? { ...x, inStock: next } : x)));
+      const waiting = alerts[c.id] ?? 0;
+      if (!next) showToast(`${c.name} marked Out of Stock`, 'info');
+      else if (r.notified) showToast(`${c.name} is back in stock. Emailed ${r.notified} waiting customer${r.notified === 1 ? '' : 's'} 🔔`);
+      else if (waiting && !r.emailReady) showToast(`${c.name} is in stock, but email isn't set up, so ${waiting} waiting customer(s) were not emailed.`, 'error');
+      else showToast(`${c.name} is In Stock`);
+      loadAlerts();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not change the stock', 'error');
+    } finally {
+      setStockBusy(null);
+    }
+  };
+
+  const notifyWaiting = async (c: CactusListItem) => {
+    setStockBusy(c.id);
+    try {
+      const r = await jsonFetch<{ notified: number }>(`/api/admin/cactus/${c.id}/notify-subscribers`, { method: 'POST' });
+      showToast(`Emailed ${r.notified} customer${r.notified === 1 ? '' : 's'} about ${c.name} 🔔`);
+      loadAlerts();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not send the emails', 'error');
+    } finally {
+      setStockBusy(null);
+    }
+  };
+
   useEffect(() => {
     if (!isAdmin) return;
-    loadStats(); loadInventory(); loadPendingPayments();
+    loadStats(); loadInventory(); loadPendingPayments(); loadAlerts(); loadPeople();
   }, [isAdmin]);
 
   const filtered = cacti.filter(c =>
@@ -324,10 +367,10 @@ export function AdminPage() {
       <div className="flex items-start justify-between">
         <div>
           <h1 className="font-display text-3xl text-forest-600 dark:text-white">Admin Dashboard</h1>
-          <p className="text-sm text-gray-400 dark:text-gray-500 mt-0.5">Manage inventory, monitor auctions, track revenue.</p>
+          <p className="text-sm text-gray-400 dark:text-gray-500 mt-0.5">Orders, deliveries, inventory, auctions and payments.</p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <button onClick={() => { loadStats(); loadInventory(); loadPendingPayments(); }}
+          <button onClick={() => { loadStats(); loadInventory(); loadPendingPayments(); loadAlerts(); loadPeople(); }}
             className="flex items-center gap-1.5 px-4 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
             ↺ Refresh
           </button>
@@ -424,6 +467,9 @@ export function AdminPage() {
         </div>
       </div>
 
+      {/* ── Orders (live) ───────────────────────────────────── */}
+      <OrdersPanel people={people} />
+
       {/* ── Inventory table ──────────────────────────────────── */}
       <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
@@ -456,7 +502,7 @@ export function AdminPage() {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 dark:bg-gray-800/60">
                 <tr>
-                  {['Name','Category','Price','Rating','Auction','Actions'].map(h=>(
+                  {['Name','Category','Price','Rating','Auction','Stock','Actions'].map(h=>(
                     <th key={h} className={cn('px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider',h==='Price'||h==='Rating'?'text-right':h==='Auction'?'text-center':'text-left')}>{h}</th>
                   ))}
                 </tr>
@@ -488,6 +534,24 @@ export function AdminPage() {
                     </td>
                     <td className="px-4 py-3 text-center">
                       {c.hasAuction?<Badge variant="danger" pulse>Live</Badge>:<Badge variant="outline">Buy Now</Badge>}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-col items-start gap-1">
+                        <button onClick={()=>toggleStock(c)} disabled={stockBusy===c.id} role="switch" aria-checked={c.inStock!==false}
+                          title={c.inStock!==false ? 'Click to mark Out of Stock' : 'Click to mark In Stock (emails everyone waiting)'}
+                          className={cn('inline-flex items-center gap-2 pl-1 pr-2.5 h-7 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors disabled:opacity-50',
+                            c.inStock!==false ? 'bg-forest-100 dark:bg-forest-900 text-forest-700 dark:text-forest-300' : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300')}>
+                          <span className={cn('w-5 h-5 rounded-full shadow transition-colors', c.inStock!==false ? 'bg-forest-600' : 'bg-white dark:bg-gray-400')} />
+                          {c.inStock!==false ? 'In Stock' : 'Out of Stock'}
+                        </button>
+                        {(alerts[c.id] ?? 0) > 0 && (
+                          <button onClick={()=>notifyWaiting(c)} disabled={c.inStock===false || stockBusy===c.id}
+                            title={c.inStock===false ? 'Mark it In Stock first' : 'Email everyone waiting for it'}
+                            className="text-[11px] font-semibold text-terracotta-600 dark:text-terracotta-400 hover:underline disabled:text-gray-400 disabled:no-underline whitespace-nowrap">
+                            🔔 {alerts[c.id]} waiting{c.inStock!==false ? ' · Notify' : ''}
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
@@ -723,6 +787,9 @@ export function AdminPage() {
           );
         })}
       </div>
+
+      {/* ── Delivery staff ───────────────────────────────────── */}
+      <DeliveryStaffPanel people={people} reload={loadPeople} />
 
       {/* ════════════════════════════════════════════════════════
           ADD / EDIT MODAL

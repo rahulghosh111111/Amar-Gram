@@ -17,6 +17,10 @@ import dotenv            from 'dotenv';
 import crypto            from 'crypto';
 import { put, del }      from '@vercel/blob';
 import { notifyPaymentDecision, notificationStatus } from './notify.js';
+import { registerAccountRoutes, userPayload } from './accounts.js';
+import { registerStockRoutes }   from './stock.js';
+import { registerFulfilmentRoutes, whatsappNumber } from './fulfilment.js';
+import { checkDelivery, deliverySettings } from './geo.js';
 
 dotenv.config();
 
@@ -84,6 +88,8 @@ const toMoney           = c => (c / 100).toFixed(2);   // paise → "123.45" for
 // These origins are for direct calls: the local website (WEB_PORT in .env) and
 // FRONTEND_URL (the live site, or e.g. the mobile app's web preview).
 const WEB_PORT = parseInt(process.env.WEB_PORT, 10) || 5173;
+// The website's public address: used in email links and for Google sign-in
+const WEB_URL  = (process.env.FRONTEND_URL || `http://localhost:${WEB_PORT}`).trim().replace(/\/$/, '');
 app.use(cors({
   origin: [
     `http://localhost:${WEB_PORT}`,
@@ -214,6 +220,13 @@ async function requireAdmin(req, res, next) {
 
 const adminOnly = [authenticate, requireAdmin];
 
+// Sign-up with email code, Google sign-in, stock alerts, tracking and delivery
+const featureDeps = { pool, authenticate, adminOnly, getRole, signToken, sendAuthCookie, formatOrderNumber,
+                      httpError, IS_PROD, JWT_SECRET, webUrl: WEB_URL };
+registerAccountRoutes(app, featureDeps);
+registerStockRoutes(app, featureDeps);
+const fulfil = registerFulfilmentRoutes(app, featureDeps);
+
 // ════════════════════════════════════════════════════════════
 //  DEBUG
 // ════════════════════════════════════════════════════════════
@@ -234,44 +247,8 @@ app.get('/api/ping', (req, res) => {
 });
 
 // ════════════════════════════════════════════════════════════
-//  AUTH — REGISTER
+//  AUTH — REGISTER: see accounts.js (Gmail + emailed code, Google sign-in)
 // ════════════════════════════════════════════════════════════
-app.post('/api/auth/register', async (req, res) => {
-  const { username, email, password } = req.body ?? {};
-  console.log(`📝 Register attempt: ${email}`);
-
-  if (!username?.trim() || !email?.trim() || !password)
-    return res.status(400).json({ error: 'username, email and password are required' });
-  if (password.length < 6)
-    return res.status(400).json({ error: 'Password must be at least 6 characters' });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-    return res.status(400).json({ error: 'Invalid email address' });
-
-  try {
-    const existing = await pool.query(
-      'SELECT id FROM users WHERE email=$1 OR username=$2',
-      [email.toLowerCase(), username.trim()],
-    );
-    if (existing.rows.length)
-      return res.status(409).json({ error: 'Email or username already taken' });
-
-    const hashed = await bcrypt.hash(password, 10);
-    const { rows } = await pool.query(
-      `INSERT INTO users (id, username, email, password, role, created_at)
-       VALUES (gen_random_uuid(), $1, $2, $3, 'user', NOW())
-       RETURNING id, username, email, role, avatar`,
-      [username.trim(), email.toLowerCase(), hashed],
-    );
-    const user  = rows[0];
-    const token = signToken(user.id);
-    sendAuthCookie(res, token);
-    console.log(`✅ Registered: ${user.username} (${user.id})`);
-    res.json({ user: { id: user.id, username: user.username, email: user.email, role: user.role, avatar: user.avatar ?? null }, token });
-  } catch (err) {
-    console.error('Register error:', err.message);
-    res.status(500).json({ error: err.message });
-  }
-});
 
 // ════════════════════════════════════════════════════════════
 //  AUTH — LOGIN
@@ -285,13 +262,15 @@ app.post('/api/auth/login', async (req, res) => {
 
   try {
     const { rows } = await pool.query(
-      'SELECT id, username, email, password, role, avatar FROM users WHERE email=$1',
+      'SELECT id, username, email, password, role, avatar, email_verified, google_id FROM users WHERE LOWER(email)=$1',
       [email.toLowerCase().trim()],
     );
     if (!rows.length)
       return res.status(401).json({ error: 'Invalid email or password' });
 
     const user    = rows[0];
+    if (!user.password && user.google_id)
+      return res.status(401).json({ error: 'This account signs in with Google. Use “Continue with Google”.' });
     // Seeded users have no password hash; treat that as a failed login, not a crash
     const isValid = user.password ? await bcrypt.compare(password, user.password) : false;
     if (!isValid)
@@ -300,7 +279,7 @@ app.post('/api/auth/login', async (req, res) => {
     const token = signToken(user.id);
     sendAuthCookie(res, token);
     console.log(`✅ Login: ${user.username} (${user.id})`);
-    res.json({ user: { id: user.id, username: user.username, email: user.email, role: user.role, avatar: user.avatar ?? null }, token });
+    res.json({ user: await userPayload(pool, user), token });
   } catch (err) {
     console.error('Login error:', err.message);
     res.status(500).json({ error: err.message });
@@ -321,11 +300,11 @@ app.post('/api/auth/logout', (req, res) => {
 app.get('/api/auth/me', authenticate, async (req, res) => {
   try {
     const { rows } = await pool.query(
-      'SELECT id, username, email, role, avatar FROM users WHERE id=$1',
+      'SELECT id, username, email, role, avatar, email_verified FROM users WHERE id=$1',
       [req.userId],
     );
     if (!rows.length) return res.status(404).json({ error: 'User not found' });
-    res.json(rows[0]);
+    res.json(await userPayload(pool, rows[0]));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -375,7 +354,8 @@ app.get('/api/auth/my-orders', authenticate, async (req, res) => {
     const ordersResult = await pool.query(
       `SELECT o.id, o.status, o.status AS "orderStatus", o.payment_status AS "paymentStatus",
               o.transaction_id AS "transactionId", o.rejection_note AS "rejectionNote",
-              o.total::float, o.payment_method AS "paymentMethod", o.created_at AS "createdAt"
+              o.total::float, o.payment_method AS "paymentMethod", o.created_at AS "createdAt",
+              to_char(o.estimated_delivery, 'YYYY-MM-DD') AS "estimatedDelivery"
        FROM orders o WHERE o.user_id=$1 ORDER BY o.created_at DESC`,
       [req.userId],
     );
@@ -445,6 +425,7 @@ app.get('/api/cactus', async (req, res) => {
              cat.name AS "categoryName", cat.id AS "categoryId",
              COALESCE(c.rating,0)::float AS "rating",
              COALESCE(c.rating_count,0)::int AS "ratingCount",
+             c.in_stock AS "inStock",
              (SELECT url FROM media WHERE cactus_id=c.id AND type='Image' ORDER BY sort_order ASC NULLS LAST LIMIT 1) AS "thumbnailUrl",
              CASE WHEN EXISTS (SELECT 1 FROM auction a WHERE a.cactus_id=c.id AND a.is_active=true AND a.ends_at>NOW())
                THEN true ELSE false END AS "hasAuction"
@@ -477,6 +458,7 @@ app.get('/api/cactus/:id', async (req, res) => {
               c.category_id AS "categoryId", c.created_at AS "createdAt",
               COALESCE(c.rating,0)::float AS "rating",
               COALESCE(c.rating_count,0)::int AS "ratingCount",
+              c.in_stock AS "inStock",
               cat.name AS "categoryName"
        FROM cactus c LEFT JOIN categories cat ON cat.id=c.category_id WHERE c.id=$1`, [id]);
     if (!cactusRes.rows.length) return res.status(404).json({ error: `Product ${id} not found` });
@@ -882,7 +864,7 @@ app.get('/api/cart', authenticate, async (req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT ci.id, ci.quantity, c.id AS "cactusId", c.name, c.description,
-              c.base_price::float AS "price", cat.name AS "categoryName",
+              c.base_price::float AS "price", cat.name AS "categoryName", c.in_stock AS "inStock",
               (SELECT url FROM media WHERE cactus_id=c.id AND type='Image' ORDER BY sort_order ASC NULLS LAST LIMIT 1) AS "thumbnailUrl"
        FROM cart_items ci JOIN cactus c ON c.id=ci.cactus_id JOIN categories cat ON cat.id=c.category_id
        WHERE ci.user_id=$1 ORDER BY ci.added_at DESC`,
@@ -901,6 +883,9 @@ app.post('/api/cart', authenticate, async (req, res) => {
   const { cactusId, quantity = 1 } = req.body ?? {};
   if (!cactusId) return res.status(400).json({ error: 'cactusId is required' });
   try {
+    const { rows: [product] } = await pool.query('SELECT name, in_stock FROM cactus WHERE id=$1', [cactusId]);
+    if (!product) return res.status(404).json({ error: 'Product not found' });
+    if (!product.in_stock) return res.status(409).json({ error: `${product.name} is out of stock. Tap “Notify me” to hear when it is back.` });
     const { rows } = await pool.query(
       `INSERT INTO cart_items (user_id, cactus_id, quantity) VALUES ($1,$2,$3)
        ON CONFLICT (user_id, cactus_id) DO UPDATE SET quantity=cart_items.quantity+EXCLUDED.quantity, added_at=NOW()
@@ -1033,7 +1018,10 @@ async function markOrderPaid(db, razorpayOrderId, paymentId, source) {
      RETURNING id`,
     [razorpayOrderId, paymentId],
   );
-  if (rows.length) console.log(`💳 Order ${formatOrderNumber(rows[0].id)} PAID via Razorpay (${source}) — ${paymentId}`);
+  if (rows.length) {
+    console.log(`💳 Order ${formatOrderNumber(rows[0].id)} PAID via Razorpay (${source}) — ${paymentId}`);
+    fulfil.orderConfirmed(rows[0].id, { announce: true });   // timeline + live update + email to the shop
+  }
   return rows[0]?.id ?? null;
 }
 
@@ -1049,6 +1037,11 @@ app.get('/api/config', (req, res) => {
     onlinePayments:   razorpayEnabled(),
     razorpayKeyId:    razorpayEnabled() ? RAZORPAY_KEY_ID : null,
     upiId:            UPI_ID,   // for manual UPI payments; null when not set
+    googleSignIn:     app.locals.google.enabled(),
+    googleStartUrl:   app.locals.google.enabled() ? app.locals.google.startUrl() : null,
+    deliveryCheck:    deliverySettings().enabled,      // false until NURSERY_LAT/NURSERY_LNG are set
+    deliveryRadiusKm: deliverySettings().radiusKm,
+    whatsappNumber:   whatsappNumber(),                // digits with country code, or null
   });
 });
 
@@ -1059,7 +1052,7 @@ app.get('/api/config', (req, res) => {
 // Anything price-related sent by the browser is ignored, so a user cannot
 // edit the request and pay less.
 app.post('/api/orders', authenticate, async (req, res) => {
-  const { items, address, paymentMethod, transactionId } = req.body ?? {};
+  const { items, address, paymentMethod, transactionId, location } = req.body ?? {};
 
   console.log(`📦 POST /api/orders — user: ${req.userId}, items: ${items?.length}`);
 
@@ -1094,6 +1087,10 @@ app.post('/api/orders', authenticate, async (req, res) => {
   if (paymentMethod === 'razorpay' && !razorpayEnabled())
     return res.status(503).json({ error: 'Online payments are not set up yet. Please try again later.' });
 
+  // We deliver only within DELIVERY_RADIUS_KM (40 km) of the nursery
+  const area = await checkDelivery({ address, location });
+  if (!area.ok) return res.status(400).json({ error: area.message, code: 'OUTSIDE_DELIVERY_AREA', distanceKm: area.distanceKm, radiusKm: area.radiusKm });
+
   // Every order starts unpaid. Razorpay orders become 'paid' only after the
   // payment signature is verified (or Razorpay's webhook confirms it); manual
   // Google Pay orders become 'paid' only when an admin approves them.
@@ -1106,11 +1103,14 @@ app.post('/api/orders', authenticate, async (req, res) => {
 
     const ids = [...qtyById.keys()];
     const { rows: priced } = await client.query(
-      'SELECT id, base_price FROM cactus WHERE id = ANY($1::int[])',
+      'SELECT id, name, base_price, in_stock FROM cactus WHERE id = ANY($1::int[])',
       [ids],
     );
     if (priced.length !== ids.length)
       throw httpError(400, 'One or more items in your cart no longer exist');
+    const soldOut = priced.filter(r => !r.in_stock).map(r => r.name);
+    if (soldOut.length)
+      throw httpError(409, `Out of stock: ${soldOut.join(', ')}. Please remove ${soldOut.length > 1 ? 'them' : 'it'} from your cart.`);
 
     // Work in whole paise to avoid floating-point rounding errors
     const priceCents    = new Map(priced.map(r => [r.id, Math.round(parseFloat(r.base_price) * 100)]));
@@ -1124,8 +1124,9 @@ app.post('/api/orders', authenticate, async (req, res) => {
          (user_id, status, payment_status, transaction_id,
           subtotal, shipping, tax, total, payment_method,
           first_name, last_name, email, phone,
-          address_line1, address_line2, city, state, zip, country)
-       VALUES ($1,$2,$3,$4, $5,$6,$7,$8,$9, $10,$11,$12,$13, $14,$15,$16,$17,$18,$19)
+          address_line1, address_line2, city, state, zip, country,
+          delivery_lat, delivery_lng, distance_km)
+       VALUES ($1,$2,$3,$4, $5,$6,$7,$8,$9, $10,$11,$12,$13, $14,$15,$16,$17,$18,$19, $20,$21,$22)
        RETURNING id`,
       [
         req.userId, orderStatus, paymentStatus, txId || null,
@@ -1135,6 +1136,7 @@ app.post('/api/orders', authenticate, async (req, res) => {
         String(address.line1).trim(), String(address.line2 ?? '').trim() || null,
         String(address.city).trim(), String(address.state).trim(), String(address.zip).trim(),
         String(address.country ?? 'IN').trim().slice(0, 10) || 'IN',
+        area.point?.lat ?? null, area.point?.lng ?? null, area.distanceKm,
       ],
     );
 
@@ -1156,7 +1158,10 @@ app.post('/api/orders', authenticate, async (req, res) => {
 
     await client.query('COMMIT');
     const orderNumber = formatOrderNumber(orderId);
-    console.log(`🎉 Order ${orderNumber} saved — ${ids.length} items — total ₹${toMoney(totalCents)} — ${paymentStatus}`);
+    console.log(`🎉 Order ${orderNumber} saved — ${ids.length} items — total ₹${toMoney(totalCents)} — ${paymentStatus}${area.distanceKm != null ? ` — ${area.distanceKm} km away` : ''}`);
+    // Google Pay orders need the admin to check the payment: tell them now.
+    // (Razorpay orders are announced once they are paid.)
+    if (paymentMethod === 'googlepay') fulfil.announceNewOrder(orderId);
     res.status(201).json({
       id: orderId, orderNumber, status: orderStatus, paymentStatus,
       subtotal: centsToNumber(subtotalCents), shipping: centsToNumber(shippingCents),
@@ -1225,7 +1230,8 @@ app.get('/api/orders', authenticate, async (req, res) => {
     const ordersResult = await pool.query(
       `SELECT o.id, o.status, o.status AS "orderStatus", o.payment_status AS "paymentStatus",
               o.transaction_id AS "transactionId", o.rejection_note AS "rejectionNote",
-              o.total::float, o.payment_method AS "paymentMethod", o.created_at AS "createdAt"
+              o.total::float, o.payment_method AS "paymentMethod", o.created_at AS "createdAt",
+              to_char(o.estimated_delivery, 'YYYY-MM-DD') AS "estimatedDelivery"
        FROM orders o WHERE o.user_id=$1 ORDER BY o.created_at DESC`,
       [req.userId],
     );
@@ -1411,6 +1417,8 @@ app.post('/api/admin/verify-payment', adminOnly, async (req, res) => {
 
   console.log(`💳 Order ${formatOrderNumber(order.id)} payment ${action} by ${req.userId}`);
   res.json({ message: `Payment ${action}`, orderId: order.id });
+  if (action === 'approved') fulfil.orderConfirmed(order.id, { announce: false });
+  else fulfil.broadcast(order.id);
 
   // Email/SMS are best-effort: a mail outage must not undo the admin's decision
   notifyPaymentDecision(order, action, note).catch(err =>
@@ -1429,5 +1437,10 @@ app.listen(PORT, () => {
   console.log(`💳 Razorpay        →  ${razorpayEnabled() ? `ON (${RAZORPAY_KEY_ID.startsWith('rzp_live_') ? 'LIVE keys' : 'test keys'})` : 'NOT SET — online payments disabled ⚠️'}${razorpayEnabled() && !RAZORPAY_WEBHOOK_SECRET ? ', webhook secret missing' : ''}`);
   console.log(`🧾 Pricing         →  free shipping from ₹${SHIPPING_FREE_FROM}, else ₹${SHIPPING_FEE}; tax ${TAX_RATE * 100}%`);
   console.log(`🏦 Manual UPI      →  ${UPI_ID ? `ON (${UPI_ID})` : 'no UPI_ID set'}`);
+  console.log(`🔐 Google sign-in  →  ${app.locals.google.enabled() ? `ON (callback ${new URL('/api/auth/google/callback', app.locals.google.startUrl()).href})` : 'off (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)'}`);
+  const area = deliverySettings();
+  console.log(`📍 Delivery area   →  ${area.enabled ? `within ${area.radiusKm} km of ${area.base.lat}, ${area.base.lng}` : 'check OFF — set NURSERY_LAT and NURSERY_LNG ⚠️'}`);
+  console.log(`💬 WhatsApp help   →  ${whatsappNumber() ? `+${whatsappNumber()}` : 'no WHATSAPP_NUMBER set'}`);
+  console.log(`🌐 Website address →  ${WEB_URL}  (used in email links)`);
   console.log(`🔍 Ping test       →  http://localhost:${PORT}/api/ping`);
 });

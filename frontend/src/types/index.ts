@@ -33,6 +33,7 @@ export interface CactusListItem {
   categoryId:   number;
   basePrice:    number;
   hasAuction:   boolean;   // true = active auction exists
+  inStock:      boolean;   // false = admin marked it Out of Stock
   thumbnailUrl: string | null;
   rating:       number;    // 0–5, default 0
   ratingCount:  number;    // total number of ratings
@@ -46,6 +47,7 @@ export interface CactusDetail {
   categoryId:   number;
   categoryName: string;
   basePrice:    number;
+  inStock:      boolean;
   createdAt:    string;
   rating:       number;
   ratingCount:  number;

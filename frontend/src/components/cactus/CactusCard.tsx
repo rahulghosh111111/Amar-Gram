@@ -92,7 +92,7 @@ export function CactusCard({ cactus }: CactusCardProps) {
           <img
             src={cactus.thumbnailUrl}
             alt={cactus.name}
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${!cactus.hasAuction && cactus.inStock === false ? 'grayscale-[60%] opacity-80' : ''}`}
             loading="lazy"
           />
         ) : (
@@ -104,10 +104,14 @@ export function CactusCard({ cactus }: CactusCardProps) {
           <Badge variant="gold">{cactus.categoryName}</Badge>
         </div>
 
-        {/* Live auction badge — top right */}
-        {cactus.hasAuction && (
+        {/* Live auction / out of stock badge — top right */}
+        {cactus.hasAuction ? (
           <div className="absolute top-3 right-3">
             <Badge variant="danger" pulse>Live Bid</Badge>
+          </div>
+        ) : cactus.inStock === false && (
+          <div className="absolute top-3 right-3">
+            <span className="inline-block text-[11px] font-bold uppercase tracking-wide bg-gray-900/80 text-white px-2.5 py-1 rounded-full">Out of Stock</span>
           </div>
         )}
 
@@ -169,6 +173,10 @@ export function CactusCard({ cactus }: CactusCardProps) {
             <span className="flex items-center gap-1 text-[11px] font-semibold text-red-500 bg-red-50 dark:bg-red-950 px-2.5 py-1 rounded-full border border-red-100 dark:border-red-900">
               <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
               Live
+            </span>
+          ) : cactus.inStock === false ? (
+            <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 group-hover:underline">
+              🔔 Notify me
             </span>
           ) : (
             <span className="text-[11px] font-semibold text-terracotta-600 dark:text-terracotta-400 group-hover:underline">

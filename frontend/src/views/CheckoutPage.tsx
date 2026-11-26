@@ -2,6 +2,10 @@
 
 // src/views/CheckoutPage.tsx
 // Two steps: delivery address → review & pay.
+// Before the review step the address is checked against the delivery area
+// (we deliver within 40 km of the nursery). The customer can also share their
+// current location instead of relying on the typed address. The server repeats
+// the same check when the order is placed.
 // Payment happens in Razorpay's own secure window (UPI / Google Pay, cards,
 // netbanking, wallets). This page never sees card numbers or UPI PINs.
 // The server calculates the real total from database prices; the numbers
@@ -17,6 +21,7 @@ import { useStoreConfig, estimateTotals } from '../hooks/useStoreConfig';
 import { formatPrice }          from '../utils/money';
 import { payWithRazorpay }      from '../utils/razorpay';
 import { cn }                   from '../utils/cn';
+import { jsonFetch, ApiError }  from '../utils/http';
 
 // ── Types ─────────────────────────────────────────────────────
 interface Address {
@@ -28,6 +33,8 @@ interface Address {
 }
 
 type Step = 'address' | 'review';
+
+interface AreaCheck { checked: boolean; ok: boolean; distanceKm: number | null; radiusKm: number; message: string; source: string | null }
 
 const EMPTY_ADDRESS: Address = {
   firstName: '', lastName: '', email: '', phone: '',
@@ -107,6 +114,12 @@ export function CheckoutPage() {
   const [addrErr,  setAddrErr]  = useState<Partial<Record<keyof Address, string>>>({});
   const [placing,  setPlacing]  = useState(false);
   const [apiError, setApiError] = useState('');
+  // Delivery area: optional GPS position and the latest check result
+  const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [area,     setArea]     = useState<AreaCheck | null>(null);
+  const [areaErr,  setAreaErr]  = useState('');
   // Once the order is created the cart is emptied; keep showing what was ordered
   // while the Razorpay window is open.
   const [snapshot, setSnapshot] = useState<CartItem[] | null>(null);
@@ -115,6 +128,9 @@ export function CheckoutPage() {
   const subtotal   = shownItems.reduce((s, i) => s + i.price * i.quantity, 0);
   const { shipping, tax, total } = estimateTotals(subtotal, config);
   const paymentsReady = config.onlinePayments;
+
+  // A changed address needs a new delivery check
+  useEffect(() => { setArea(null); setAreaErr(''); }, [address.line1, address.city, address.state, address.zip]);
 
   // ── Guard: must be logged in to checkout ─────────────────
   useEffect(() => {
@@ -154,6 +170,47 @@ export function CheckoutPage() {
     return Object.keys(e).length === 0;
   };
 
+  // ── "Use my current location" (browser GPS) ───────────────
+  const shareMyLocation = () => {
+    if (!navigator.geolocation) { showToast('Your browser cannot share its location. Please type the address.', 'error'); return; }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setArea(null); setAreaErr('');
+        setLocating(false);
+        showToast('📍 Location added. We will deliver to this spot.', 'info');
+      },
+      err => {
+        setLocating(false);
+        showToast(err.code === err.PERMISSION_DENIED ? 'Location permission was denied. Please type the address instead.' : 'Could not get your location. Please type the address.', 'error');
+      },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
+    );
+  };
+
+  // ── Address → delivery check → review ─────────────────────
+  const goToReview = async () => {
+    if (!validateAddress()) return;
+    setAreaErr('');
+    if (!config.deliveryCheck) { setStep('review'); return; }
+    setChecking(true);
+    try {
+      const result = await jsonFetch<AreaCheck>('/api/delivery/check', {
+        method: 'POST',
+        json: { address: { line1: address.line1, city: address.city, state: address.state, zip: address.zip }, location },
+      });
+      setArea(result);
+      if (result.ok) setStep('review');
+      else setAreaErr(result.message);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) openModal('Please log in to continue to payment.', 'login');
+      else setAreaErr(err instanceof Error ? err.message : 'Could not check the delivery area. Please try again.');
+    } finally {
+      setChecking(false);
+    }
+  };
+
   // ── Place order, then pay with Razorpay ───────────────────
   const handlePlaceOrder = async () => {
     if (!isLoggedIn || !user) {
@@ -181,9 +238,14 @@ export function CheckoutPage() {
             zip: address.zip.trim(), country: address.country,
           },
           items: items.map(item => ({ cactusId: item.id, quantity: item.quantity })),
+          location,
         }),
       });
       const body = await res.json().catch(() => ({}));
+      if (!res.ok && body.code === 'OUTSIDE_DELIVERY_AREA') {
+        setAreaErr(body.error); setArea(null); setStep('address');
+        return;
+      }
       if (!res.ok) throw new Error(body.error ?? `Server error ${res.status}`);
 
       // The order now holds the items, so the cart can be emptied.
@@ -284,7 +346,21 @@ export function CheckoutPage() {
           {/* ── STEP 1: Address ─── */}
           {step === 'address' && (
             <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-6">
-              <h2 className="font-display text-xl text-gray-900 dark:text-white mb-5">Delivery Address</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <h2 className="font-display text-xl text-gray-900 dark:text-white">Delivery Address</h2>
+                <button type="button" onClick={shareMyLocation} disabled={locating}
+                  className={cn('flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors',
+                    location ? 'border-forest-300 bg-forest-50 text-forest-700 dark:border-forest-700 dark:bg-forest-950 dark:text-forest-300'
+                             : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800')}>
+                  {locating ? <span className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" /> : '📍'}
+                  {location ? 'Using your current location' : 'Use my current location'}
+                </button>
+              </div>
+              {config.deliveryCheck && (
+                <p className="text-xs text-gray-500 dark:text-gray-400 -mt-3 mb-4">
+                  🚚 We deliver within {config.deliveryRadiusKm} km of Pushpayan Nursery. Your address is checked before payment.
+                </p>
+              )}
               <div className="grid grid-cols-2 gap-4">
                 <Field label="First Name" error={addrErr.firstName}>
                   <input className={inputCls(addrErr.firstName)} placeholder="Priya" autoComplete="given-name"
@@ -330,10 +406,16 @@ export function CheckoutPage() {
                   <input className={cn(inputCls(), 'bg-gray-50 dark:bg-gray-800')} value="India" readOnly aria-readonly />
                 </Field>
               </div>
+              {areaErr && (
+                <div role="alert" className="mt-5 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl p-4 text-sm text-red-700 dark:text-red-300 flex items-start gap-2">
+                  <span className="text-base flex-shrink-0">🚫</span>
+                  <span>{areaErr}</span>
+                </div>
+              )}
               <div className="flex justify-end mt-6">
-                <button onClick={() => { if (validateAddress()) setStep('review'); }}
-                  className="px-8 py-3 bg-forest-600 hover:bg-forest-700 text-white rounded-xl font-semibold transition-colors">
-                  Review &amp; Pay →
+                <button onClick={goToReview} disabled={checking}
+                  className="px-8 py-3 bg-forest-600 hover:bg-forest-700 disabled:opacity-60 text-white rounded-xl font-semibold transition-colors flex items-center gap-2">
+                  {checking ? <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Checking delivery area…</> : <>Review &amp; Pay →</>}
                 </button>
               </div>
             </div>
@@ -356,6 +438,11 @@ export function CheckoutPage() {
                   {address.city}, {address.state} {address.zip} · India<br />
                   <span className="text-xs">{address.email}{address.phone ? ` · ${address.phone}` : ''}</span>
                 </p>
+                {area?.checked && area.ok && (
+                  <p className="mt-3 text-xs font-medium text-forest-700 dark:text-forest-300 bg-forest-50 dark:bg-forest-950 border border-forest-100 dark:border-forest-900 rounded-lg px-3 py-2">
+                    ✅ {area.message}
+                  </p>
+                )}
               </div>
 
               {/* Payment */}
