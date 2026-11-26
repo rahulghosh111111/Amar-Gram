@@ -87,7 +87,7 @@ export function Header({ onMenuClick, theme, onToggleTheme }: HeaderProps) {
               ${isDark ? 'translate-x-6' : 'translate-x-0'}
             `}
           >
-            {isDark ? '🌙' : '☀️'}
+            {isDark ? '🥭' : '🌸'}{/* night = fruit, day = flower */}
           </span>
         </button>
       </div>
