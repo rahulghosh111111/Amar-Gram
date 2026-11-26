@@ -3,6 +3,8 @@
 // /images/* are forwarded (proxied) to the Express backend, so cookies stay
 // first-party and no CORS setup is needed.
 
+// BACKEND_URL is set by scripts/next.mjs from backend/.env (http://localhost:<PORT>).
+// When the website is hosted online, set BACKEND_URL in the hosting dashboard instead.
 const BACKEND_URL = (process.env.BACKEND_URL || 'http://localhost:3000').replace(/\/$/, '');
 
 /** @type {import('next').NextConfig} */

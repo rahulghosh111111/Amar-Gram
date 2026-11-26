@@ -79,11 +79,14 @@ const toMoney           = c => (c / 100).toFixed(2);   // paise → "123.45" for
 // ════════════════════════════════════════════════════════════
 //  MIDDLEWARE
 // ════════════════════════════════════════════════════════════
+// The website normally reaches the API through its own /api proxy (no CORS needed).
+// These origins are for direct calls: the local website (WEB_PORT in .env) and
+// FRONTEND_URL (the live site, or e.g. the mobile app's web preview).
+const WEB_PORT = parseInt(process.env.WEB_PORT, 10) || 5173;
 app.use(cors({
   origin: [
-    'http://localhost:5173',
-    'http://localhost:3000',
-    'http://127.0.0.1:5173',
+    `http://localhost:${WEB_PORT}`,
+    `http://127.0.0.1:${WEB_PORT}`,
     process.env.FRONTEND_URL,
   ].filter(Boolean),
   credentials: true,
@@ -1417,7 +1420,7 @@ app.post('/api/admin/verify-payment', adminOnly, async (req, res) => {
 //  START
 // ════════════════════════════════════════════════════════════
 app.listen(PORT, () => {
-  console.log(`🌵 CactusMart API  →  http://localhost:${PORT}`);
+  console.log(`🌵 CactusMart API  →  http://localhost:${PORT}   (website: http://localhost:${WEB_PORT})`);
   console.log(`📁 Static files    →  ${PUBLIC_DIR}`);
   console.log(`☁️  Vercel Blob     →  ${process.env.BLOB_READ_WRITE_TOKEN ? 'ENABLED ✅' : 'NOT SET — using local fallback ⚠️'}`);
   console.log(`🔑 JWT secret set  →  ${process.env.JWT_SECRET ? 'YES ✅' : 'default dev secret (never use in production!)'}`);

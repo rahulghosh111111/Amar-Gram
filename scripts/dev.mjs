@@ -4,8 +4,9 @@
 //
 // 1. installs packages the first time
 // 2. starts the private database (if this project uses .localdb)
-// 3. starts the backend (port 3000) and the website (port 5173) side by side,
+// 3. starts the backend (PORT) and the website (WEB_PORT) side by side,
 //    with their output labelled [api] and [web]
+// Ports come from backend/.env (PORT, default 3000; WEB_PORT, default 5173).
 // Ctrl+C stops the backend and website. The database keeps running (like a
 // service); stop it with `npm run db:stop`.
 
@@ -14,8 +15,10 @@ import fs                   from 'fs';
 import net                  from 'net';
 import path                 from 'path';
 import { fileURLToPath }    from 'url';
+import { loadPorts }        from '../frontend/scripts/ports.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const { apiPort, webPort } = loadPorts();
 const sh   = cmd => spawnSync(cmd, { cwd: ROOT, stdio: 'inherit', shell: true }).status;
 
 // 1. First run: install packages
@@ -31,16 +34,17 @@ if (fs.existsSync(path.join(ROOT, '.localdb', 'pgdata'))) {
   if (sh('npm --prefix backend run --silent db:start') !== 0) process.exit(1);
 }
 
-// 3. Don't start twice: ports 3000/5173 already taken means it's running elsewhere
+// 3. Don't start twice: if the ports are taken, it's already running elsewhere
 const inUse = port => new Promise(resolve => {
   const s = net.createConnection({ port, host: '127.0.0.1' });
   s.once('connect', () => { s.destroy(); resolve(true); });
   s.once('error',   () => resolve(false));
 });
-for (const [port, what] of [[3000, 'backend'], [5173, 'website']]) {
+for (const [port, what] of [[apiPort, 'backend'], [webPort, 'website']]) {
   if (await inUse(port)) {
     console.error(`\n❌ Port ${port} is already in use: the ${what} is probably already running in another window.`);
-    console.error('   Open http://localhost:5173, or press Ctrl+C in that other window first.\n');
+    console.error(`   Open http://localhost:${webPort}, or press Ctrl+C in that other window first.`);
+    console.error('   (Or choose other ports with PORT / WEB_PORT in backend/.env.)\n');
     process.exit(1);
   }
 }
@@ -83,6 +87,7 @@ function start(label, color, dir) {
 process.on('SIGINT',  () => stopAll(0));
 process.on('SIGTERM', () => stopAll(0));
 
-console.log('🌵 Starting CactusMart… open http://localhost:5173 when [web] says Ready. Ctrl+C stops it.\n');
+console.log(`🌵 Starting CactusMart… backend on port ${apiPort}, website on http://localhost:${webPort}`);
+console.log('   Open the website when [web] says Ready. Ctrl+C stops it. (Ports are set in backend/.env.)\n');
 start('api', 32, 'backend');
 start('web', 36, 'frontend');

@@ -1,7 +1,8 @@
 // scripts/localdb.js — a private PostgreSQL server just for CactusMart.
 //
 // Uses the PostgreSQL programs you already have installed, but keeps its own
-// data in PoojaNew/.localdb (ignored by git) and runs on port 5433. That means:
+// data in PoojaNew/.localdb (ignored by git) and runs on LOCAL_DB_PORT from
+// backend/.env (default 5433). That means:
 //   • no administrator rights needed
 //   • no need to know the password of the system-wide PostgreSQL service
 //   • it doesn't touch any other PostgreSQL on the computer
@@ -17,6 +18,7 @@
 
 import { spawnSync }     from 'child_process';
 import crypto            from 'crypto';
+import dotenv            from 'dotenv';
 import fs                from 'fs';
 import path              from 'path';
 import { fileURLToPath } from 'url';
@@ -26,7 +28,8 @@ const DIR      = path.join(ROOT, '.localdb');
 const DATA     = path.join(DIR, 'pgdata');
 const LOG      = path.join(DIR, 'postgres.log');
 const ENV_FILE = path.join(ROOT, 'backend', '.env');
-const PORT     = 5433;
+dotenv.config({ path: ENV_FILE });
+const PORT     = parseInt(process.env.LOCAL_DB_PORT, 10) || 5433;
 const IS_WIN   = process.platform === 'win32';
 
 function fail(msg) { console.error(`\n❌ ${msg}\n`); process.exit(1); }
@@ -48,6 +51,11 @@ function findBin(name) {
 }
 
 const isInitialised = () => fs.existsSync(path.join(DATA, 'PG_VERSION'));
+/** Port the running server actually listens on (line 4 of postmaster.pid). */
+function runningPort() {
+  try { return Number(fs.readFileSync(path.join(DATA, 'postmaster.pid'), 'utf8').split(/\r?\n/)[3]) || null; }
+  catch { return null; }
+}
 const isRunning     = () => spawnSync(findBin('pg_ctl'), ['-D', DATA, 'status'], { stdio: 'ignore' }).status === 0;
 
 function init() {
@@ -89,11 +97,30 @@ function init() {
 
 function start() {
   if (!isInitialised()) fail('The CactusMart database server does not exist yet. Run: npm --prefix backend run db:init');
-  if (isRunning()) return console.log(`✅ CactusMart database is already running on port ${PORT}`);
-  // stdio 'ignore' so the server never holds on to this terminal's output
-  const r = spawnSync(findBin('pg_ctl'), ['-D', DATA, '-l', LOG, '-w', '-t', '30', 'start'], { stdio: 'ignore' });
+  warnIfUrlPortDiffers();
+  if (isRunning()) {
+    const actual = runningPort();
+    if (actual && actual !== PORT)
+      console.warn(`⚠️  It is running on port ${actual}, not LOCAL_DB_PORT ${PORT}. Run db:stop then db:start to switch.`);
+    return console.log(`✅ CactusMart database is already running on port ${actual ?? PORT}`);
+  }
+  // "-o -p PORT" makes LOCAL_DB_PORT in .env win over the port saved at db:init.
+  // stdio 'ignore' so the server never holds on to this terminal's output.
+  const r = spawnSync(findBin('pg_ctl'), ['-D', DATA, '-l', LOG, '-o', `-p ${PORT}`, '-w', '-t', '30', 'start'], { stdio: 'ignore' });
   if (r.status !== 0 || !isRunning()) fail(`The database did not start. Details are in ${LOG}`);
   console.log(`✅ CactusMart database is running on port ${PORT}`);
+}
+
+/** POSTGRES_URL must point at the same port, or the backend can't find the database. */
+function warnIfUrlPortDiffers() {
+  try {
+    const u = new URL(process.env.POSTGRES_URL ?? '');
+    const urlPort = Number(u.port || 5432);
+    if (['localhost', '127.0.0.1'].includes(u.hostname) && urlPort !== PORT) {
+      console.warn(`⚠️  LOCAL_DB_PORT is ${PORT} but POSTGRES_URL in backend/.env uses port ${urlPort}.`);
+      console.warn(`   Change the port in POSTGRES_URL to ${PORT} (…@localhost:${PORT}/cactusmart), or the backend won't connect.`);
+    }
+  } catch { /* POSTGRES_URL empty or not a URL: setup-db explains */ }
 }
 
 function stop() {
@@ -105,7 +132,11 @@ function stop() {
 
 function status() {
   if (!isInitialised()) return console.log('❌ Not created yet. Run: npm --prefix backend run db:init');
-  console.log(isRunning() ? `✅ Running on port ${PORT} (data in ${DATA})` : '🛑 Stopped. Start it with: npm --prefix backend run db:start');
+  if (!isRunning()) return console.log('🛑 Stopped. Start it with: npm run db:start');
+  const actual = runningPort() ?? PORT;
+  console.log(`✅ Running on port ${actual} (data in ${DATA})`);
+  if (actual !== PORT) console.warn(`⚠️  LOCAL_DB_PORT in backend/.env is ${PORT}. Run db:stop then db:start to switch.`);
+  warnIfUrlPortDiffers();
 }
 
 const commands = { init, start, stop, status };
