@@ -18,6 +18,8 @@ import { careTipsFor } from '../utils/careTips';
 import { categoryEmoji } from '../utils/categoryEmoji';
 import { ORDER_STATUS } from '../utils/orderStatus';
 import { cn } from '../utils/cn';
+import { useToast } from '../context/ToastContext';
+import { CANCEL_RULE, NON_REFUNDABLE, cancelOrderFlow } from '../utils/cancelOrder';
 
 interface Stage { key: string; label: string; hint: string; done: boolean; current: boolean; at: string | null }
 interface Tracking {
@@ -29,6 +31,8 @@ interface Tracking {
   items: { cactusId: number; name: string; quantity: number; unitPrice: number; categoryName: string | null; thumbnailUrl: string | null }[];
   stages: Stage[];
   whatsappUrl: string | null;
+  cancellable: boolean;
+  cancelledAt: string | null;
 }
 
 const STAGE_ICONS: Record<string, string> = {
@@ -46,6 +50,8 @@ export function TrackOrderPage() {
   const [data, setData] = useState<Tracking | null>(null);
   const [error, setError] = useState('');
   const [flash, setFlash] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const { showToast } = useToast();
 
   const latest = useRef<Tracking | null>(null);
 
@@ -97,6 +103,18 @@ export function TrackOrderPage() {
   }
 
   const delivered = data.status === 'delivered';
+  const cancelled = data.status === 'cancelled';
+
+  const cancel = async () => {
+    setCancelling(true);
+    try {
+      if (await cancelOrderFlow(data)) { showToast(`Order ${data.orderNumber} cancelled`, 'info'); await load(); }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not cancel the order', 'error');
+    } finally {
+      setCancelling(false);
+    }
+  };
   const status = ORDER_STATUS[data.status];
   const categories = [...new Set(data.items.map(i => i.categoryName ?? 'default'))];
   const itemCount = data.items.reduce((n, i) => n + i.quantity, 0);
@@ -117,14 +135,21 @@ export function TrackOrderPage() {
         {status && <span className={cn('px-3 py-1 rounded-full text-xs font-bold', status.cls, flash && 'ring-4 ring-terracotta-300 transition-shadow')}>{status.label}</span>}
       </div>
 
+      {cancelled && (
+        <div className="mb-5 px-4 py-3 rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-200">
+          ✖ You cancelled this order{data.cancelledAt ? ` on ${new Date(data.cancelledAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}. It will not be delivered.
+          <span className="block text-xs text-gray-500 dark:text-gray-400 mt-1">{NON_REFUNDABLE}</span>
+        </div>
+      )}
+
       {/* Payment notices */}
-      {data.paymentStatus === 'awaiting_payment' && (
+      {!cancelled && data.paymentStatus === 'awaiting_payment' && (
         <div className="mb-5 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 text-sm text-amber-800 dark:text-amber-200 flex flex-wrap items-center gap-3">
           <span>⏳ This order isn&apos;t paid yet. Tracking starts once payment is done.</span>
           <button onClick={() => router.push(`/order-confirmed?id=${data.id}`)} className="ml-auto px-4 py-2 bg-terracotta-500 hover:bg-terracotta-600 text-white font-bold rounded-lg">Pay now</button>
         </div>
       )}
-      {data.paymentStatus === 'pending_verification' && (
+      {!cancelled && data.paymentStatus === 'pending_verification' && (
         <div className="mb-5 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 text-sm text-amber-800 dark:text-amber-200">
           ⏳ We&apos;re checking your Google Pay payment. Your order is confirmed as soon as it&apos;s verified.
         </div>
@@ -171,8 +196,10 @@ export function TrackOrderPage() {
         {/* ── Side cards ── */}
         <div className="lg:col-span-2 flex flex-col gap-5">
           <div className={cn(card, flash && 'ring-2 ring-terracotta-300')}>
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">{delivered ? 'Delivered' : 'Estimated delivery'}</p>
-            {delivered ? (
+            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">{delivered ? 'Delivered' : cancelled ? 'Order status' : 'Estimated delivery'}</p>
+            {cancelled ? (
+              <p className="font-display text-2xl text-gray-500 dark:text-gray-400">✖ Cancelled</p>
+            ) : delivered ? (
               <p className="font-display text-2xl text-forest-600 dark:text-forest-300">🎉 {data.deliveredAt ? new Date(data.deliveredAt).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : 'Delivered'}</p>
             ) : data.estimatedDelivery ? (
               <p className="font-display text-2xl text-forest-600 dark:text-white">📅 {formatDay(data.estimatedDelivery)}</p>
@@ -198,6 +225,18 @@ export function TrackOrderPage() {
               {data.address.name}, {data.address.line1}{data.address.line2 ? `, ${data.address.line2}` : ''}, {data.address.city} {data.address.zip}
             </div>
           </div>
+
+          {/* Cancel */}
+          {data.cancellable && (
+            <div className={card}>
+              <p className="font-semibold text-gray-900 dark:text-white mb-1">Changed your mind?</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">{CANCEL_RULE} {NON_REFUNDABLE}</p>
+              <button onClick={cancel} disabled={cancelling}
+                className="w-full py-2.5 rounded-xl border-2 border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 font-semibold hover:bg-red-50 dark:hover:bg-red-950 disabled:opacity-60 transition-colors">
+                {cancelling ? 'Cancelling…' : 'Cancel order'}
+              </button>
+            </div>
+          )}
 
           {/* WhatsApp help */}
           <div className={card}>

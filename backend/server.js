@@ -19,7 +19,7 @@ import { put, del }      from '@vercel/blob';
 import { notifyPaymentDecision, notificationStatus } from './notify.js';
 import { registerAccountRoutes, userPayload } from './accounts.js';
 import { registerStockRoutes }   from './stock.js';
-import { registerFulfilmentRoutes, whatsappNumber } from './fulfilment.js';
+import { registerFulfilmentRoutes, whatsappNumber, cancellableSql } from './fulfilment.js';
 import { checkDelivery, deliverySettings } from './geo.js';
 
 dotenv.config();
@@ -355,7 +355,8 @@ app.get('/api/auth/my-orders', authenticate, async (req, res) => {
       `SELECT o.id, o.status, o.status AS "orderStatus", o.payment_status AS "paymentStatus",
               o.transaction_id AS "transactionId", o.rejection_note AS "rejectionNote",
               o.total::float, o.payment_method AS "paymentMethod", o.created_at AS "createdAt",
-              to_char(o.estimated_delivery, 'YYYY-MM-DD') AS "estimatedDelivery"
+              to_char(o.estimated_delivery, 'YYYY-MM-DD') AS "estimatedDelivery",
+              (${cancellableSql}) AS "cancellable"
        FROM orders o WHERE o.user_id=$1 ORDER BY o.created_at DESC`,
       [req.userId],
     );
@@ -1018,6 +1019,10 @@ async function markOrderPaid(db, razorpayOrderId, paymentId, source) {
      RETURNING id`,
     [razorpayOrderId, paymentId],
   );
+  if (!rows.length) {
+    const { rows: [c] } = await db.query(`SELECT id FROM orders WHERE razorpay_order_id=$1 AND status='cancelled'`, [razorpayOrderId]);
+    if (c) console.warn(`⚠️  Razorpay payment ${paymentId} arrived for CANCELLED order ${formatOrderNumber(c.id)}. Check it in the Razorpay dashboard.`);
+  }
   if (rows.length) {
     console.log(`💳 Order ${formatOrderNumber(rows[0].id)} PAID via Razorpay (${source}) — ${paymentId}`);
     fulfil.orderConfirmed(rows[0].id, { announce: true });   // timeline + live update + email to the shop
@@ -1231,7 +1236,8 @@ app.get('/api/orders', authenticate, async (req, res) => {
       `SELECT o.id, o.status, o.status AS "orderStatus", o.payment_status AS "paymentStatus",
               o.transaction_id AS "transactionId", o.rejection_note AS "rejectionNote",
               o.total::float, o.payment_method AS "paymentMethod", o.created_at AS "createdAt",
-              to_char(o.estimated_delivery, 'YYYY-MM-DD') AS "estimatedDelivery"
+              to_char(o.estimated_delivery, 'YYYY-MM-DD') AS "estimatedDelivery",
+              (${cancellableSql}) AS "cancellable"
        FROM orders o WHERE o.user_id=$1 ORDER BY o.created_at DESC`,
       [req.userId],
     );
@@ -1271,6 +1277,7 @@ app.post('/api/orders/:id/pay', authenticate, async (req, res) => {
   try {
     const { rows: [order] } = await pool.query('SELECT * FROM orders WHERE id=$1', [id]);
     if (!order || order.user_id !== req.userId) return res.status(404).json({ error: 'Order not found' });
+    if (order.status === 'cancelled')          return res.status(409).json({ error: 'This order was cancelled' });
     if (order.payment_method !== 'razorpay')   return res.status(400).json({ error: 'This order is not paid through Razorpay' });
     if (order.payment_status === 'paid')       return res.status(409).json({ error: 'This order is already paid' });
     if (order.payment_status !== 'awaiting_payment')
@@ -1353,7 +1360,7 @@ app.get('/api/admin/pending-payments', adminOnly, async (req, res) => {
                WHERE oi.order_id = o.id) AS items
       FROM orders o
       LEFT JOIN users u ON u.id::text = o.user_id
-      WHERE o.payment_status = 'pending_verification'
+      WHERE o.payment_status = 'pending_verification' AND o.status <> 'cancelled'
       ORDER BY o.created_at ASC`);
     res.json(rows);
   } catch (err) {
@@ -1395,6 +1402,7 @@ app.post('/api/admin/verify-payment', adminOnly, async (req, res) => {
     const { rows } = await client.query('SELECT * FROM orders WHERE id=$1 FOR UPDATE', [Number(orderId)]);
     order = rows[0];
     if (!order) throw httpError(404, 'Order not found');
+    if (order.status === 'cancelled') throw httpError(409, 'The customer cancelled this order');
     if (order.payment_status !== 'pending_verification')
       throw httpError(409, `This payment was already processed (${order.payment_status})`);
 

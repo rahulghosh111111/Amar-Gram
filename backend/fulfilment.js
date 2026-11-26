@@ -12,7 +12,7 @@
 
 import { checkDelivery, deliverySettings } from './geo.js';
 import { addLiveClient, publishOrderChange } from './live.js';
-import { notifyAdminsNewOrder, notifyDeliveryAssigned } from './notify.js';
+import { notifyAdminsNewOrder, notifyAdminsOrderCancelled, notifyDeliveryAssigned } from './notify.js';
 
 const env = key => (process.env[key] ?? '').trim();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -23,6 +23,10 @@ const SHOP_TZ  = /^[A-Za-z_]+(\/[A-Za-z_+-]+)*$/.test(env('SHOP_TIMEZONE')) ? en
 // orders.status → how far along the timeline the order is
 const RANK = { pending: 0, payment_failed: 0, confirmed: 1, quality_check: 2, packed: 3, out_for_delivery: 4, ready_for_pickup: 4, delivered: 5 };
 export const ADMIN_STATUSES = ['confirmed', 'quality_check', 'packed', 'out_for_delivery', 'ready_for_pickup', 'delivered'];
+// The customer may cancel until the order leaves the nursery (Out for Delivery / Ready for Pickup).
+// All products are non-refundable, so cancelling a paid order does not refund it.
+export const CANCELLABLE = ['pending', 'confirmed', 'quality_check', 'packed'];
+export const cancellableSql = `o.status IN (${CANCELLABLE.map(s => `'${s}'`).join(',')}) AND o.payment_status <> 'rejected'`;
 
 export function whatsappNumber() {
   const digits = env('WHATSAPP_NUMBER').replace(/\D/g, '');
@@ -188,9 +192,53 @@ export function registerFulfilmentRoutes(app, { pool, authenticate, adminOnly, g
         items,
         stages: buildStages(o.status, history.map(h => ({ stage: h.stage, at: new Date(h.at).toISOString() }))),
         whatsappUrl: whatsappUrl(orderNumber),
+        cancellable: CANCELLABLE.includes(o.status) && o.payment_status !== 'rejected',
+        cancelledAt: o.status === 'cancelled' ? (history.filter(h => h.stage === 'cancelled').at(-1)?.at ?? o.updated_at) : null,
       });
     } catch (err) {
       res.status(500).json({ error: err.message });
+    }
+  });
+
+  // ════════════════════════════════════════════════════════════
+  //  CUSTOMER — CANCEL AN ORDER  (until it is out for delivery)
+  // ════════════════════════════════════════════════════════════
+  app.post('/api/orders/:id/cancel', authenticate, async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid order id' });
+    const client = await pool.connect();
+    let order;
+    try {
+      await client.query('BEGIN');
+      const { rows: [o] } = await client.query('SELECT * FROM orders WHERE id=$1 FOR UPDATE', [id]);
+      if (!o || o.user_id !== req.userId) throw httpError(404, 'Order not found');
+      if (o.status === 'cancelled') throw httpError(409, 'This order is already cancelled.');
+      if (!CANCELLABLE.includes(o.status) || o.payment_status === 'rejected')
+        throw httpError(409, o.status === 'delivered' ? 'This order has already been delivered.'
+          : 'This order has already left the nursery, so it can no longer be cancelled. Please contact us on WhatsApp.');
+      // An unpaid Razorpay order can no longer be paid; any payment already made stays with the shop (non-refundable)
+      const { rows: [updated] } = await client.query(
+        `UPDATE orders SET status='cancelled', updated_at=NOW(),
+                payment_status = CASE WHEN payment_status='awaiting_payment' THEN 'cancelled' ELSE payment_status END
+         WHERE id=$1 RETURNING *`, [id]);
+      await recordStage(client, id, 'cancelled', 'customer');
+      await client.query('COMMIT');
+      order = updated;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      return res.status(err.status ?? 500).json({ error: err.message });
+    } finally {
+      client.release();
+    }
+
+    console.log(`✖️  Order ${formatOrderNumber(id)} cancelled by the customer (payment: ${order.payment_status})`);
+    res.json({ cancelled: true, orderId: id, orderNumber: formatOrderNumber(id), paymentStatus: order.payment_status });
+    await broadcast(id);
+    try {
+      const items = (await itemsFor([id]))[id] ?? [];
+      await notifyAdminsOrderCancelled(await adminRecipients(), order, items, `${webUrl}/admin#orders`);
+    } catch (err) {
+      console.warn('⚠️  Cancellation email failed:', err.message);
     }
   });
 
@@ -214,10 +262,11 @@ export function registerFulfilmentRoutes(app, { pool, authenticate, adminOnly, g
   const VIEWS = {
     all:       'TRUE',
     today:     `o.created_at >= (date_trunc('day', NOW() AT TIME ZONE '${SHOP_TZ}') AT TIME ZONE '${SHOP_TZ}')`,
-    verify:    `o.payment_status = 'pending_verification'`,
-    unpaid:    `o.payment_status = 'awaiting_payment'`,
-    to_ship:   `o.payment_status = 'paid' AND o.status <> 'delivered'`,
+    verify:    `o.payment_status = 'pending_verification' AND o.status <> 'cancelled'`,
+    unpaid:    `o.payment_status = 'awaiting_payment' AND o.status <> 'cancelled'`,
+    to_ship:   `o.payment_status = 'paid' AND o.status NOT IN ('delivered', 'cancelled')`,
     delivered: `o.status = 'delivered'`,
+    cancelled: `o.status = 'cancelled'`,
   };
 
   async function adminOrder(id) {
@@ -284,6 +333,7 @@ export function registerFulfilmentRoutes(app, { pool, authenticate, adminOnly, g
         `SELECT o.*, dp.email AS dp_email FROM orders o LEFT JOIN delivery_people dp ON dp.id=o.delivery_person_id
          WHERE o.id=$1 FOR UPDATE OF o`, [id]);
       if (!o) throw httpError(404, 'Order not found');
+      if (o.status === 'cancelled') throw httpError(409, 'The customer cancelled this order, so it cannot be changed.');
       before = o;
 
       const sets = ['updated_at=NOW()'];
@@ -332,7 +382,7 @@ export function registerFulfilmentRoutes(app, { pool, authenticate, adminOnly, g
     try {
       const { rows } = await pool.query(`
         SELECT dp.id, dp.name, dp.email, dp.phone, dp.created_at AS "createdAt",
-               (SELECT COUNT(*)::int FROM orders o WHERE o.delivery_person_id=dp.id AND o.status <> 'delivered') AS "activeOrders",
+               (SELECT COUNT(*)::int FROM orders o WHERE o.delivery_person_id=dp.id AND o.status NOT IN ('delivered', 'cancelled')) AS "activeOrders",
                EXISTS (SELECT 1 FROM users u WHERE LOWER(u.email)=LOWER(dp.email) AND u.email_verified) AS "hasAccount"
         FROM delivery_people dp ORDER BY dp.name`);
       res.json(rows);
@@ -412,7 +462,7 @@ export function registerFulfilmentRoutes(app, { pool, authenticate, adminOnly, g
   app.get('/api/delivery/orders', authenticate, deliveryOnly, async (req, res) => {
     try {
       const [active, done] = await Promise.all([
-        pool.query(`${DELIVERY_SELECT} WHERE o.delivery_person_id=$1 AND o.status <> 'delivered'
+        pool.query(`${DELIVERY_SELECT} WHERE o.delivery_person_id=$1 AND o.status NOT IN ('delivered', 'cancelled')
                     ORDER BY o.estimated_delivery ASC NULLS LAST, o.created_at ASC`, [req.deliveryPerson.id]),
         pool.query(`${DELIVERY_SELECT} WHERE o.delivery_person_id=$1 AND o.status = 'delivered'
                     ORDER BY o.delivered_at DESC NULLS LAST LIMIT 20`, [req.deliveryPerson.id]),
@@ -437,6 +487,7 @@ export function registerFulfilmentRoutes(app, { pool, authenticate, adminOnly, g
       const { rows: [o] } = await client.query('SELECT * FROM orders WHERE id=$1 FOR UPDATE', [id]);
       if (!o || o.delivery_person_id !== req.deliveryPerson.id) throw httpError(404, 'This order is not assigned to you');
       if (o.status === 'delivered') throw httpError(409, 'Already marked as delivered');
+      if (o.status === 'cancelled') throw httpError(409, 'The customer cancelled this order. Do not deliver it.');
       if (o.payment_status !== 'paid') throw httpError(409, 'This order is not paid yet. Please call the nursery.');
       await client.query(`UPDATE orders SET status='delivered', delivered_at=NOW(), updated_at=NOW() WHERE id=$1`, [id]);
       await recordStage(client, id, 'delivered', 'delivery');

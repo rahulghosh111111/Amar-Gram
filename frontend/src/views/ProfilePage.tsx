@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { ORDER_STATUS } from '../utils/orderStatus';
 import { formatDay } from '../utils/http';
+import { cancelOrderFlow } from '../utils/cancelOrder';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth }      from '../context/AuthContext';
 import { useAuthModal } from '../context/AuthModalContext';
@@ -13,7 +14,7 @@ import { formatPrice } from '@/utils/money';
 
 interface MyBid { id:number; myAmount:number; currentPrice:number; endsAt:string; isActive:boolean; cactusId:number; cactusName:string; thumbnailUrl:string|null; status:'winning'|'outbid'|'won'|'lost'; placedAt:string; }
 interface OrderItem { name:string; quantity:number; unitPrice:number; thumbnailUrl:string|null; }
-interface MyOrder { id:number; orderNumber:string; status:string; orderStatus:string; paymentStatus:string; total:number; paymentMethod:string; transactionId:string|null; rejectionNote:string|null; createdAt:string; estimatedDelivery:string|null; items:OrderItem[]; }
+interface MyOrder { id:number; orderNumber:string; status:string; orderStatus:string; paymentStatus:string; total:number; paymentMethod:string; transactionId:string|null; rejectionNote:string|null; createdAt:string; estimatedDelivery:string|null; cancellable:boolean; items:OrderItem[]; }
 type Tab = 'bids' | 'orders';
 
 const STATUS_CFG: Record<string,{label:string;cls:string}> = {
@@ -35,6 +36,7 @@ const PAY_STATUS_CFG: Record<string,{label:string;cls:string}> = {
   pending_verification: { label:'Pending Verification', cls:'bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300' },
   awaiting_payment:     { label:'Not Paid',             cls:'bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300' },
   rejected:             { label:'Rejected',             cls:'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300' },
+  cancelled:            { label:'Cancelled',            cls:'bg-gray-100 dark:bg-gray-800 text-gray-500' },
   pending:              { label:'Pending',              cls:'bg-gray-100 dark:bg-gray-800 text-gray-500' },
 };
 
@@ -56,6 +58,21 @@ export function ProfilePage() {
   const [bids,   setBids]   = useState<MyBid[]>([]);
   const [orders, setOrders] = useState<MyOrder[]>([]);
   const [loading,setLoading]= useState(true);
+  const [cancelling, setCancelling] = useState<number|null>(null);
+
+  const cancel = async (order: MyOrder) => {
+    setCancelling(order.id);
+    try {
+      if (await cancelOrderFlow(order)) {
+        showToast(`Order ${order.orderNumber} cancelled`, 'info');
+        setOrders(prev => prev.map(o => o.id === order.id ? { ...o, status:'cancelled', orderStatus:'cancelled', cancellable:false, paymentStatus: o.paymentStatus==='awaiting_payment' ? 'cancelled' : o.paymentStatus } : o));
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not cancel the order', 'error');
+    } finally {
+      setCancelling(null);
+    }
+  };
 
   useEffect(() => { setTab(tabParam); }, [tabParam]);
   const switchTab = (t: Tab) => { setTab(t); router.replace(`/profile?tab=${t}`, { scroll: false }); };
@@ -161,12 +178,12 @@ export function ProfilePage() {
                   </div>
                   <div className="flex items-center gap-2 flex-wrap justify-end">
                     <Badge status={order.orderStatus??order.status} map={ORDER_STATUS_CFG} />
-                    {order.paymentStatus && order.paymentStatus!=='paid' && <Badge status={order.paymentStatus} map={PAY_STATUS_CFG} />}
+                    {order.paymentStatus && order.paymentStatus!=='paid' && order.orderStatus!=='cancelled' && <Badge status={order.paymentStatus} map={PAY_STATUS_CFG} />}
                     <p className="font-display text-lg text-gray-900 dark:text-white">{formatPrice(Number(order.total))}</p>
                   </div>
                 </div>
                 {/* Unpaid Razorpay order */}
-                {order.paymentStatus==='awaiting_payment' && (
+                {order.paymentStatus==='awaiting_payment' && order.orderStatus!=='cancelled' && (
                   <div className="px-5 py-2.5 bg-amber-50 dark:bg-amber-950 border-b border-amber-100 dark:border-amber-900 flex items-center gap-3 text-xs text-amber-700 dark:text-amber-300">
                     <span>⏳ This order isn&apos;t paid yet, so it won&apos;t ship.</span>
                     <button onClick={()=>router.push(`/order-confirmed?id=${order.id}`)}
@@ -174,7 +191,7 @@ export function ProfilePage() {
                   </div>
                 )}
                 {/* GPay pending note */}
-                {order.paymentMethod==='googlepay' && order.paymentStatus==='pending_verification' && (
+                {order.paymentMethod==='googlepay' && order.paymentStatus==='pending_verification' && order.orderStatus!=='cancelled' && (
                   <div className="px-5 py-2 bg-amber-50 dark:bg-amber-950 border-b border-amber-100 dark:border-amber-900 flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
                     <span>⏳</span>
                     <span>Payment verification in progress — usually completed within 1–24 hours.</span>
@@ -188,10 +205,19 @@ export function ProfilePage() {
                   </div>
                 )}
                 <div className="px-5 py-4 flex flex-col gap-3">
-                  <button onClick={()=>router.push(`/track/${order.id}`)}
-                    className="self-start flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-forest-300 dark:border-forest-700 text-forest-700 dark:text-forest-300 text-xs font-semibold hover:bg-forest-50 dark:hover:bg-forest-950 transition-colors">
-                    📍 Track order
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button onClick={()=>router.push(`/track/${order.id}`)}
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-forest-300 dark:border-forest-700 text-forest-700 dark:text-forest-300 text-xs font-semibold hover:bg-forest-50 dark:hover:bg-forest-950 transition-colors">
+                      📍 Track order
+                    </button>
+                    {order.cancellable && (
+                      <button onClick={()=>cancel(order)} disabled={cancelling===order.id}
+                        className="px-3.5 py-1.5 rounded-lg border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 text-xs font-semibold hover:bg-red-50 dark:hover:bg-red-950 disabled:opacity-60 transition-colors">
+                        {cancelling===order.id ? 'Cancelling…' : '✖ Cancel order'}
+                      </button>
+                    )}
+                    {order.cancellable && <span className="text-[11px] text-gray-400">Products are non-refundable</span>}
+                  </div>
                   {order.items.map((item,i)=>(
                     <div key={i} className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-lg bg-forest-50 dark:bg-forest-950 flex-shrink-0 overflow-hidden flex items-center justify-center">{item.thumbnailUrl?<img src={item.thumbnailUrl} alt="" className="w-full h-full object-cover"/>:<span>🌵</span>}</div>

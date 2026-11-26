@@ -26,7 +26,7 @@ interface AdminOrder {
   deliveryPerson: { id: number; name: string; email: string; phone: string } | null;
   items: { cactusId: number; name: string; quantity: number; unitPrice: number; categoryName: string | null; thumbnailUrl: string | null }[];
 }
-type View = 'today' | 'verify' | 'unpaid' | 'to_ship' | 'delivered' | 'all';
+type View = 'today' | 'verify' | 'unpaid' | 'to_ship' | 'delivered' | 'cancelled' | 'all';
 interface OrdersResponse { counts: Record<View, number>; orders: AdminOrder[]; page: number; totalPages: number; totalCount: number }
 
 const VIEWS: { key: View; label: string; icon: string; hint: string }[] = [
@@ -35,6 +35,7 @@ const VIEWS: { key: View; label: string; icon: string; hint: string }[] = [
   { key: 'to_ship',   label: 'To deliver',     icon: '📦', hint: 'Paid, not yet delivered' },
   { key: 'delivered', label: 'Delivered',      icon: '✅', hint: 'Delivered orders' },
   { key: 'unpaid',    label: 'Not paid',       icon: '⏳', hint: 'Razorpay orders the customer has not paid' },
+  { key: 'cancelled', label: 'Cancelled',      icon: '✖', hint: 'Cancelled by the customer: do not pack or deliver' },
   { key: 'all',       label: 'All orders',     icon: '🧾', hint: 'Every order' },
 ];
 
@@ -114,7 +115,7 @@ export function OrdersPanel({ people }: { people: DeliveryPerson[] }) {
       </div>
 
       {/* Count tiles = filters */}
-      <div className="grid grid-cols-3 md:grid-cols-6 gap-2 p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-800/30">
+      <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-2 p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-800/30">
         {VIEWS.map(v => (
           <button key={v.key} title={v.hint} onClick={() => { setView(v.key); setPage(1); setOpen(null); }}
             className={cn('rounded-xl px-3 py-2.5 text-left border transition-colors',
@@ -145,6 +146,7 @@ export function OrdersPanel({ people }: { people: DeliveryPerson[] }) {
               {data.orders.map(o => {
                 const expanded = open === o.id;
                 const paid = o.paymentStatus === 'paid';
+                const cancelled = o.status === 'cancelled';
                 const dateValue = dates[o.id] ?? o.estimatedDelivery ?? '';
                 return (
                   <Fragment key={o.id}>
@@ -158,7 +160,9 @@ export function OrdersPanel({ people }: { people: DeliveryPerson[] }) {
                         <p className="text-[11px] text-gray-400 whitespace-nowrap">{o.city}{o.distanceKm != null ? ` · ${o.distanceKm} km` : ''} · {o.items.reduce((n, i) => n + i.quantity, 0)} item(s)</p>
                       </td>
                       <td className="px-4 py-3 font-semibold text-gray-900 dark:text-white whitespace-nowrap">{formatPrice(o.total)}</td>
-                      <td className="px-4 py-3"><span className={pill(PAYMENT_STATUS[o.paymentStatus]?.cls)}>{PAYMENT_STATUS[o.paymentStatus]?.label ?? o.paymentStatus}</span></td>
+                      <td className="px-4 py-3">{cancelled && !paid
+                        ? <span className="text-xs text-gray-400">—</span>
+                        : <span className={pill(PAYMENT_STATUS[o.paymentStatus]?.cls)}>{PAYMENT_STATUS[o.paymentStatus]?.label ?? o.paymentStatus}</span>}</td>
                       <td className="px-4 py-3"><span className={pill(ORDER_STATUS[o.status]?.cls)}>{ORDER_STATUS[o.status]?.label ?? o.status}</span></td>
                       <td className="px-4 py-3 text-xs whitespace-nowrap">
                         <p className="text-gray-700 dark:text-gray-300">{o.status === 'delivered' && o.deliveredAt ? `✓ ${new Date(o.deliveredAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : o.estimatedDelivery ? `📅 ${formatDay(o.estimatedDelivery, { weekday: undefined, year: undefined })}` : <span className="text-gray-400">No date</span>}</p>
@@ -197,6 +201,12 @@ export function OrdersPanel({ people }: { people: DeliveryPerson[] }) {
                               {o.distanceKm != null && <p className="text-xs text-gray-400 mt-1">About {o.distanceKm} km from the nursery</p>}
                             </div>
                             {/* Controls */}
+                            {cancelled ? (
+                              <div className="rounded-xl bg-gray-100 dark:bg-gray-800 p-4 text-sm text-gray-600 dark:text-gray-300" onClick={e => e.stopPropagation()}>
+                                ✖ The customer cancelled this order. Do not pack or deliver it.
+                                {paid && <span className="block text-xs text-gray-500 mt-1">It was paid. Products are non-refundable.</span>}
+                              </div>
+                            ) : (
                             <div className="flex flex-col gap-3" onClick={e => e.stopPropagation()}>
                               <label className="flex flex-col gap-1">
                                 <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Stage</span>
@@ -229,6 +239,7 @@ export function OrdersPanel({ people }: { people: DeliveryPerson[] }) {
                               </label>
                               {saving?.startsWith(`${o.id}:`) && <p className="text-xs text-gray-400">Saving…</p>}
                             </div>
+                            )}
                           </div>
                         </td>
                       </tr>

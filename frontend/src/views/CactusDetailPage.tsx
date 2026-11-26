@@ -21,6 +21,7 @@ import { formatPrice } from '@/utils/money';
 import { categoryEmoji } from '../utils/categoryEmoji';
 import { careTipsFor } from '../utils/careTips';
 import { jsonFetch } from '../utils/http';
+import { ProductExtras } from '../components/cactus/ProductExtras';
 
 
 // ── Countdown ─────────────────────────────────────────────────
@@ -535,7 +536,7 @@ export function CactusDetailPage() {
                 {[
                   { icon: '🌿', label: 'Live plant guarantee' },
                   { icon: '📦', label: 'Secure packaging'     },
-                  { icon: '↩️', label: '7-day returns'        },
+                  { icon: '🚫', label: 'Non-refundable'       },
                 ].map(({ icon, label }) => (
                   <div key={label} className="flex flex-col items-center gap-1 text-center">
                     <span className="text-lg">{icon}</span>
@@ -545,6 +546,14 @@ export function CactusDetailPage() {
               </div>
             </div>
           )}
+
+          {/* Non-refundable notice (every product) */}
+          <div className="flex items-start gap-2.5 rounded-xl border border-terracotta-200 dark:border-terracotta-900 bg-terracotta-50 dark:bg-terracotta-950/40 px-4 py-3">
+            <span className="text-base leading-5">🚫</span>
+            <p className="text-xs text-terracotta-800 dark:text-terracotta-200 leading-relaxed">
+              <strong>Non-refundable product.</strong> All Pushpayan products are non-refundable. You can cancel an order until it leaves the nursery.
+            </p>
+          </div>
 
           {/* ══════════════════════════════════════════════════
               ACCORDIONS — Description + Care Tips
@@ -560,7 +569,7 @@ export function CactusDetailPage() {
             </Accordion>
 
             {/* Care Tips accordion — open by default */}
-            <Accordion title="Care Tips" icon="🌱" defaultOpen={true}>
+            <Accordion title="Care Tips" icon="🌱" defaultOpen={false}>
               <div className="flex flex-col gap-4 pb-2">
                 {careTips.map(({ icon, title, detail }) => (
                   <div key={title} className="flex gap-3">
@@ -577,6 +586,9 @@ export function CactusDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Related, recently viewed, categories */}
+      <ProductExtras product={cactus} />
     </div>
   );
 }

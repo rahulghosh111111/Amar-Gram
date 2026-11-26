@@ -209,3 +209,19 @@ ${button(deliveriesUrl, 'Open my deliveries')}
 <p style="font-size:12px;color:#9ca3af;margin:18px 0 0">Sign in with this email address to see your deliveries and mark them as delivered.</p>`);
   await sendEmail(person.email, `🚚 Delivery assigned: ${num}`, text, html);
 }
+
+/** Tell the shop that a customer cancelled an order (so it is not packed or delivered). */
+export async function notifyAdminsOrderCancelled(recipients, order, items, adminUrl) {
+  if (!recipients?.length) return;
+  const num = orderNo(order.id);
+  const paid = order.payment_status === 'paid';
+  const text = `Order ${num} (${rupees(order.total)}) was cancelled by ${order.first_name} ${order.last_name}. ` +
+    `Do not pack or deliver it.${paid ? ' It was already paid; products are non-refundable.' : ''}\n` +
+    (items ?? []).map(i => `• ${i.name} × ${i.quantity}`).join('\n') + `\n\nAdmin page: ${adminUrl}`;
+  const html = layout(`Order ${num} was cancelled`, `
+<p style="font-size:15px;margin:0 0 6px">${escapeHtml(order.first_name)} ${escapeHtml(order.last_name)} cancelled this order. <strong>Do not pack or deliver it.</strong></p>
+<p style="font-size:13px;color:#6b7280;margin:0 0 14px">${rupees(order.total)} · ${paid ? 'Was paid (products are non-refundable)' : 'Not paid'}</p>
+${itemsTable(items)}
+<p style="margin:20px 0 0">${button(adminUrl, 'Open admin orders')}</p>`);
+  await sendEmail(recipients, `✖ Order ${num} cancelled by the customer`, text, html);
+}

@@ -21,6 +21,10 @@ netbanking, wallets), live auctions, and an admin dashboard. Also:
   whose Shop Now button opens the product in the app (or on the website)
 - **Order tracking** for customers: 6-stage timeline, delivery date, the delivery person's
   name and mobile, and a WhatsApp help button with the order ID
+- **Cancel order** for customers until the order leaves the nursery. **All products are
+  non-refundable**; product pages, checkout and the cancel dialog say so
+- Product pages show **related products**, **recently viewed** and **shop by category**,
+  with the care tips folded away until tapped
 - **Orders** on the admin dashboard (counts for today, to verify, to deliver…), a new-order
   email to the shop, and **delivery staff** who mark orders delivered from their phone;
   every change shows up live for the customer and the admin
@@ -265,6 +269,11 @@ Security rules the API enforces:
   uses the customer's current location, and refuses addresses further than
   `DELIVERY_RADIUS_KM` from `NURSERY_LAT`/`NURSERY_LNG`. The server checks again when the
   order is placed. Distances are straight-line ("as the crow flies").
+- **Cancelling.** Customers can cancel from My Orders or the tracking page while the order is
+  Pending, Confirmed, in Quality Check or Packed. A cancelled order can't be paid, approved,
+  changed or delivered, it moves to the **Cancelled** tile, and the shop gets an email. Paid
+  orders are not refunded (all products are non-refundable); state this in your Terms /
+  Refund policy page too.
 - **Out of stock.** The Stock switch in the inventory table marks a product Out of Stock:
   customers see a badge and **Notify me** instead of Buy, and it can't be added to the cart or
   ordered. Switching it back to In Stock emails everyone waiting; **🔔 Notify** sends it again.

@@ -494,6 +494,7 @@ export function CheckoutPage() {
               )}
 
               <p className="text-[11px] text-gray-400 dark:text-gray-500 text-center leading-relaxed">
+                🚫 All products are non-refundable. You can cancel an order until it leaves the nursery.<br />
                 By placing your order you agree to Pushpayan Nursery&apos;s Terms of Service and Privacy Policy.
               </p>
 

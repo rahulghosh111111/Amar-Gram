@@ -11,6 +11,7 @@ export const ORDER_STATUS: Record<string, { label: string; cls: string }> = {
   out_for_delivery: { label: 'Out for Delivery',      cls: 'bg-terracotta-100 dark:bg-terracotta-900 text-terracotta-800 dark:text-terracotta-100' },
   ready_for_pickup: { label: 'Ready for Pickup',      cls: 'bg-terracotta-100 dark:bg-terracotta-900 text-terracotta-800 dark:text-terracotta-100' },
   delivered:        { label: 'Delivered',             cls: 'bg-forest-600 text-white' },
+  cancelled:        { label: 'Cancelled',             cls: 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 line-through decoration-1' },
 };
 
 export const PAYMENT_STATUS: Record<string, { label: string; cls: string }> = {
@@ -18,6 +19,7 @@ export const PAYMENT_STATUS: Record<string, { label: string; cls: string }> = {
   pending_verification: { label: 'Check payment',        cls: 'bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300' },
   awaiting_payment:     { label: 'Not paid yet',         cls: 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300' },
   rejected:             { label: 'Payment rejected',     cls: 'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300' },
+  cancelled:            { label: 'Cancelled',            cls: 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400' },
 };
 
 /** The stages an admin can move an order to, in order. */
