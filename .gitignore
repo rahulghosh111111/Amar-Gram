@@ -24,3 +24,6 @@ Thumbs.db
 
 # Private local PostgreSQL (npm --prefix backend run db:init) — contains the database
 .localdb/
+
+# Marketing videos and images (large files, keep out of git)
+marketing/
