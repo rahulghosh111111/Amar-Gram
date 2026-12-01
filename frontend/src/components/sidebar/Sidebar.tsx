@@ -18,7 +18,7 @@ interface SidebarProps {
 
 export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onClose }: SidebarProps) {
   const { totalItems }          = useCart();
-  const { isLoggedIn, isAdmin, isDelivery } = useAuth();
+  const { isLoggedIn, isAdmin, isDelivery, isSeller } = useAuth();
   const { openModal }           = useAuthModal();
   const pathname                = usePathname() ?? '';
   // Same rule as React Router's NavLink: compare the path only (ignore ?query)
@@ -43,6 +43,12 @@ export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onClose }: Si
     {
       title: 'Auctions',
       items: [{ to: '/auctions', icon: '🔨', label: 'Live Auctions', protected: false }],
+    },
+    {
+      title: 'Sell',
+      items: isSeller
+        ? [{ to: '/seller', icon: '🏪', label: 'Seller Dashboard', protected: true }]
+        : [{ to: '/sell', icon: '🏪', label: 'Sell on Amar Gram', protected: false }],
     },
     ...(isDelivery ? [{
       title: 'Delivery',

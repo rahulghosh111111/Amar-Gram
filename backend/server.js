@@ -20,6 +20,7 @@ import { notifyPaymentDecision, notificationStatus } from './notify.js';
 import { registerAccountRoutes, userPayload } from './accounts.js';
 import { registerStockRoutes, takeStock, returnStock, groceryFields } from './stock.js';
 import { registerFulfilmentRoutes, whatsappNumber, cancellableSql } from './fulfilment.js';
+import { registerSellerRoutes, VISIBLE_SQL } from './sellers.js';
 import { checkDelivery, deliverySettings } from './geo.js';
 
 dotenv.config();
@@ -226,6 +227,15 @@ const featureDeps = { pool, authenticate, adminOnly, getRole, signToken, sendAut
 registerAccountRoutes(app, featureDeps);
 const stock  = registerStockRoutes(app, featureDeps);
 const fulfil = registerFulfilmentRoutes(app, featureDeps);
+const sellers = registerSellerRoutes(app, featureDeps);   // marketplace: other shops selling on Amar Gram
+
+/** The signed-in user's id, or null (for routes that work with or without login). */
+function optionalUserId(req) {
+  try {
+    const token = req.cookies?.auth_token ?? req.headers.authorization?.replace('Bearer ', '');
+    return token ? jwt.verify(token, JWT_SECRET).sub : null;
+  } catch { return null; }
+}
 
 // ════════════════════════════════════════════════════════════
 //  DEBUG
@@ -420,7 +430,7 @@ app.get('/api/cactus', async (req, res) => {
     const sort       = String(req.query.sort ?? '');
 
     // Archived products (old items kept only for order history) never show in the shop
-    const whereParts = ['NOT c.archived'];
+    const whereParts = ['NOT c.archived', VISIBLE_SQL];
     const params     = [];
     if (categoryId) { params.push(categoryId); whereParts.push(`c.category_id=$${params.length}`); }
     if (search)     { params.push(`%${search}%`); whereParts.push(`(c.name ILIKE $${params.length} OR c.name_bn ILIKE $${params.length} OR c.sku ILIKE $${params.length} OR c.description ILIKE $${params.length})`); }
@@ -444,6 +454,7 @@ app.get('/api/cactus', async (req, res) => {
              COALESCE(c.rating,0)::float AS "rating",
              COALESCE(c.rating_count,0)::int AS "ratingCount",
              c.in_stock AS "inStock",
+             c.seller_id AS "sellerId", (SELECT shop_name FROM sellers WHERE id=c.seller_id) AS "sellerName",
              (SELECT url FROM media WHERE cactus_id=c.id AND type='Image' ORDER BY sort_order ASC NULLS LAST LIMIT 1) AS "thumbnailUrl",
              CASE WHEN EXISTS (SELECT 1 FROM auction a WHERE a.cactus_id=c.id AND a.is_active=true AND a.ends_at>NOW())
                THEN true ELSE false END AS "hasAuction"
@@ -482,8 +493,20 @@ app.get('/api/cactus/:id', async (req, res) => {
               COALESCE(c.rating_count,0)::int AS "ratingCount",
               c.in_stock AS "inStock",
               cat.name AS "categoryName"
-       FROM cactus c LEFT JOIN categories cat ON cat.id=c.category_id WHERE c.id=$1`, [id]);
+              , c.seller_id AS "sellerId", c.review_status AS "reviewStatus", c.review_note AS "reviewNote",
+              s.shop_name AS "sellerName", s.city AS "sellerCity", s.state AS "sellerState",
+              ${VISIBLE_SQL} AS "visible"
+       FROM cactus c LEFT JOIN categories cat ON cat.id=c.category_id
+       LEFT JOIN sellers s ON s.id=c.seller_id WHERE c.id=$1`, [id]);
     if (!cactusRes.rows.length) return res.status(404).json({ error: `Product ${id} not found` });
+    if (!cactusRes.rows[0].visible) {
+      // Waiting for review (or the seller is not approved): only its seller or an admin may preview it
+      const uid = optionalUserId(req);
+      const { rows: [who] } = uid ? await pool.query(
+        `SELECT u.role, s.id AS seller_id FROM users u LEFT JOIN sellers s ON s.user_id=u.id WHERE u.id::text=$1`, [uid]) : { rows: [] };
+      if (!(who?.role === 'admin' || (who?.seller_id && who.seller_id === cactusRes.rows[0].sellerId)))
+        return res.status(404).json({ error: `Product ${id} not found` });
+    }
 
     const mediaRes   = await pool.query(
       `SELECT id, type, url, COALESCE(sort_order,0) AS "sortOrder"
@@ -505,7 +528,7 @@ app.get('/api/cactus/:id', async (req, res) => {
 // ════════════════════════════════════════════════════════════
 //  CACTUS — CREATE  (images → Vercel Blob)
 // ════════════════════════════════════════════════════════════
-app.post('/api/cactus', adminOnly, async (req, res) => {
+app.post('/api/cactus', sellers.productEditor, async (req, res) => {
   // Use a temp dir — we stream directly to Blob, no need to keep files
   const tmpDir = path.join(__dirname, 'tmp_uploads');
   await fs.mkdir(tmpDir, { recursive: true });
@@ -526,7 +549,7 @@ app.post('/api/cactus', adminOnly, async (req, res) => {
     const description  = str(fields.description)?.trim();
     const categoryId   = parseInt(str(fields.categoryId));
     const basePrice    = parseFloat(str(fields.basePrice));
-    const forAuction   = str(fields.forAuction) === 'true';
+    const forAuction   = req.isAdmin && str(fields.forAuction) === 'true';   // only admins run auctions
     const startPrice   = parseFloat(str(fields.startPrice)   || '0');
     const bidIncrement = parseFloat(str(fields.bidIncrement) || '2.5');
     const auctionHours = parseFloat(str(fields.auctionHours) || '48');
@@ -550,10 +573,13 @@ app.post('/api/cactus', adminOnly, async (req, res) => {
 
       const { rows } = await client.query(
         `INSERT INTO cactus (name, description, category_id, base_price,
-                             name_bn, pack_size, stock_qty, mfd_date, expiry_date, sku, in_stock)
-         VALUES ($1,$2,$3,$4, $5,$6,$7::int,$8,$9,$10, COALESCE($7::int > 0, true)) RETURNING id`,
+                             name_bn, pack_size, stock_qty, mfd_date, expiry_date, sku, in_stock,
+                             seller_id, review_status)
+         VALUES ($1,$2,$3,$4, $5,$6,$7::int,$8,$9,$10, COALESCE($7::int > 0, true), $11, $12) RETURNING id`,
         [name, description || null, categoryId, basePrice,
-         extra.nameBn, extra.packSize, extra.stockQty, extra.mfdDate, extra.expiryDate, extra.sku],
+         extra.nameBn, extra.packSize, extra.stockQty, extra.mfdDate, extra.expiryDate, extra.sku,
+         // A seller's product waits for an admin's review before customers see it
+         req.seller?.id ?? null, req.seller ? 'pending' : 'approved'],
       );
       const cactusId = rows[0].id;
 
@@ -606,7 +632,7 @@ app.post('/api/cactus', adminOnly, async (req, res) => {
 // ════════════════════════════════════════════════════════════
 //  CACTUS — UPDATE  (new images → Vercel Blob; old ones kept)
 // ════════════════════════════════════════════════════════════
-app.put('/api/cactus/:id', adminOnly, async (req, res) => {
+app.put('/api/cactus/:id', sellers.productEditor, async (req, res) => {
   const id    = parseInt(req.params.id);
   const tmpDir = path.join(__dirname, 'tmp_uploads');
   await fs.mkdir(tmpDir, { recursive: true });
@@ -645,8 +671,9 @@ app.put('/api/cactus/:id', adminOnly, async (req, res) => {
     try {
       await client.query('BEGIN');
 
-      const { rows: [before] } = await client.query('SELECT in_stock, stock_qty FROM cactus WHERE id=$1 FOR UPDATE', [id]);
+      const { rows: [before] } = await client.query('SELECT in_stock, stock_qty, seller_id FROM cactus WHERE id=$1 FOR UPDATE', [id]);
       if (!before) throw new Error(`Product ${id} not found`);
+      if (req.seller && before.seller_id !== req.seller.id) throw httpError(403, 'You can only edit your own products');
       // Stock 0 → out of stock. New stock for a sold-out product → back in stock (and "Notify me" emails go out)
       const inStock = extra.stockQty == null ? before.in_stock
         : extra.stockQty === 0 ? false
@@ -656,9 +683,12 @@ app.put('/api/cactus/:id', adminOnly, async (req, res) => {
       await client.query(
         `UPDATE cactus SET name=$1, description=$2, category_id=$3, base_price=$4,
                 name_bn=$6, pack_size=$7, stock_qty=$8, mfd_date=$9, expiry_date=$10, sku=$11, in_stock=$12,
+                review_status = CASE WHEN $13 THEN 'pending' ELSE review_status END,
+                review_note   = CASE WHEN $13 THEN NULL ELSE review_note END,
                 updated_at=NOW() WHERE id=$5`,
         [name, description || null, categoryId, basePrice, id,
-         extra.nameBn, extra.packSize, extra.stockQty, extra.mfdDate, extra.expiryDate, extra.sku, inStock],
+         extra.nameBn, extra.packSize, extra.stockQty, extra.mfdDate, extra.expiryDate, extra.sku, inStock,
+         Boolean(req.seller)],   // a seller's edit is reviewed again before customers see it
       );
 
       if (imageFiles.length > 0) {
@@ -705,7 +735,7 @@ app.put('/api/cactus/:id', adminOnly, async (req, res) => {
       await client.query('ROLLBACK');
       await Promise.all(uploadedUrls.map(deleteFromBlob));
       console.error('PUT /api/cactus:', dbErr.message);
-      res.status(dbErr.code === '23505' ? 409 : 500).json({ error: dbErr.code === '23505' ? 'Another product already uses this SKU.' : dbErr.message });
+      res.status(dbErr.status ?? (dbErr.code === '23505' ? 409 : 500)).json({ error: dbErr.code === '23505' ? 'Another product already uses this SKU.' : dbErr.message });
     } finally {
       client.release();
     }
@@ -715,7 +745,7 @@ app.put('/api/cactus/:id', adminOnly, async (req, res) => {
 // ════════════════════════════════════════════════════════════
 //  CACTUS — DELETE  (also removes blobs)
 // ════════════════════════════════════════════════════════════
-app.delete('/api/cactus/:id', adminOnly, async (req, res) => {
+app.delete('/api/cactus/:id', sellers.productEditor, async (req, res) => {
   const id     = parseInt(req.params.id);
   const client = await pool.connect();
   try {
@@ -726,6 +756,11 @@ app.delete('/api/cactus/:id', adminOnly, async (req, res) => {
       `SELECT url FROM media WHERE cactus_id=$1 AND type='Image'`, [id],
     );
     const imageUrls = mediaRes.rows.map(r => r.url);
+
+    if (req.seller) {
+      const { rows: [own] } = await client.query('SELECT seller_id FROM cactus WHERE id=$1', [id]);
+      if (!own || own.seller_id !== req.seller.id) throw httpError(403, 'You can only delete your own products');
+    }
 
     // A product that is part of a customer's order can't be removed (the order
     // history needs it), so it is archived instead: it disappears from the shop.
@@ -754,7 +789,7 @@ app.delete('/api/cactus/:id', adminOnly, async (req, res) => {
     res.json({ message: 'Deleted successfully' });
   } catch (err) {
     await client.query('ROLLBACK');
-    res.status(500).json({ error: err.message });
+    res.status(err.status ?? 500).json({ error: err.message });
   } finally {
     client.release();
   }
@@ -937,7 +972,7 @@ app.post('/api/cart', authenticate, async (req, res) => {
   const { cactusId, quantity = 1 } = req.body ?? {};
   if (!cactusId) return res.status(400).json({ error: 'cactusId is required' });
   try {
-    const { rows: [product] } = await pool.query('SELECT name, in_stock, stock_qty, archived FROM cactus WHERE id=$1', [cactusId]);
+    const { rows: [product] } = await pool.query(`SELECT name, in_stock, stock_qty, archived FROM cactus c WHERE id=$1 AND ${VISIBLE_SQL}`, [cactusId]);
     if (!product || product.archived) return res.status(404).json({ error: 'Product not found' });
     if (!product.in_stock || product.stock_qty === 0) return res.status(409).json({ error: `${product.name} is out of stock. Tap “Notify me” to hear when it is back.` });
     const { rows } = await pool.query(
@@ -1161,8 +1196,10 @@ app.post('/api/orders', authenticate, async (req, res) => {
 
     const ids = [...qtyById.keys()];
     const { rows: priced } = await client.query(
-      `SELECT id, name, base_price, in_stock, stock_qty, archived, COALESCE(expiry_date < CURRENT_DATE, false) AS expired
-       FROM cactus WHERE id = ANY($1::int[]) FOR UPDATE`,
+      `SELECT c.id, c.name, c.base_price, c.in_stock, c.stock_qty, c.archived OR NOT ${VISIBLE_SQL} AS archived,
+              COALESCE(c.expiry_date < CURRENT_DATE, false) AS expired,
+              c.seller_id, (SELECT commission_rate FROM sellers WHERE id=c.seller_id) AS commission_rate
+       FROM cactus c WHERE c.id = ANY($1::int[]) FOR UPDATE OF c`,
       [ids],
     );
     if (priced.length !== ids.length || priced.some(r => r.archived))
@@ -1203,10 +1240,14 @@ app.post('/api/orders', authenticate, async (req, res) => {
     );
 
     const orderId = rows[0].id;
+    const sellerOf = new Map(priced.map(r => [r.id, r]));   // seller + commission of each product, kept with the sale
     for (const id of ids) {
       await client.query(
-        'INSERT INTO order_items (order_id, cactus_id, quantity, unit_price) VALUES ($1,$2,$3,$4)',
-        [orderId, id, qtyById.get(id), toMoney(priceCents.get(id))],
+        `INSERT INTO order_items (order_id, cactus_id, quantity, unit_price, seller_id, commission_rate, commission_amount)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [orderId, id, qtyById.get(id), toMoney(priceCents.get(id)),
+         sellerOf.get(id)?.seller_id ?? null, sellerOf.get(id)?.commission_rate ?? null,
+         sellerOf.get(id)?.seller_id ? toMoney(Math.round(priceCents.get(id) * qtyById.get(id) * Number(sellerOf.get(id).commission_rate))) : null],
       );
     }
     await takeStock(client, orderId);

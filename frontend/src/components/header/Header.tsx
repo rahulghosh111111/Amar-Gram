@@ -21,6 +21,8 @@ const BREADCRUMBS: Record<string, { root: string; page: string }> = {
   '/checkout':   { root: 'Amar Gram', page: 'Checkout' },
   '/my-cart':    { root: 'Amar Gram', page: 'My Cart' },
   '/profile':    { root: 'Amar Gram', page: 'My Profile' },
+  '/seller':     { root: 'Amar Gram', page: 'Seller Dashboard' },
+  '/sell':       { root: 'Amar Gram', page: 'Sell on Amar Gram' },
 };
 
 // The top navigation bar, in the brand's Deep Forest Green.

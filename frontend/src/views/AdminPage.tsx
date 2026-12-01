@@ -24,6 +24,7 @@ import { jsonFetch } from '../utils/http';
 import { cactusService } from '../services/cactusService';
 import { expiryState, formatDate, LOW_STOCK, EXPIRY_SOON_DAYS } from '../utils/grocery';
 import { OrdersPanel, DeliveryStaffPanel, type DeliveryPerson } from '../components/admin/FulfilmentPanels';
+import { SellersPanel } from '../components/admin/SellersPanel';
 
 // ── Types ─────────────────────────────────────────────────────
 type ModalMode = 'add' | 'edit' | null;
@@ -512,6 +513,9 @@ export function AdminPage() {
 
       {/* ── Orders (live) ───────────────────────────────────── */}
       <OrdersPanel people={people} />
+
+      {/* ── Sellers (marketplace) ───────────────────────────── */}
+      <SellersPanel />
 
       {/* ── Inventory table ──────────────────────────────────── */}
       <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">

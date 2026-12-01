@@ -15,13 +15,16 @@ export interface AuthUser {
   role: 'user' | 'admin'; avatar: string | null;
   emailVerified: boolean;
   isDelivery: boolean;       // on the delivery staff list → sees "My Deliveries"
+  sellerStatus?: SellerStatus | null;   // has a seller account (marketplace)
 }
+
+export type SellerStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
 
 export interface CodeSent { email: string; resendInSeconds: number }
 
 interface AuthContextValue {
   user: AuthUser | null; loading: boolean;
-  isLoggedIn: boolean; isAdmin: boolean; isDelivery: boolean;
+  isLoggedIn: boolean; isAdmin: boolean; isDelivery: boolean; isSeller: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (username: string, email: string, password: string) => Promise<CodeSent>;
   verifyCode: (email: string, code: string) => Promise<void>;
@@ -32,7 +35,7 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue>({
-  user: null, loading: true, isLoggedIn: false, isAdmin: false, isDelivery: false,
+  user: null, loading: true, isLoggedIn: false, isAdmin: false, isDelivery: false, isSeller: false,
   login: async () => {}, register: async () => ({ email: '', resendInSeconds: 60 }),
   verifyCode: async () => {}, resendCode: async () => ({ email: '', resendInSeconds: 60 }),
   googleSignIn: () => {}, refreshUser: async () => {}, logout: async () => {},
@@ -92,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider value={{
       user, loading, isLoggedIn: !!user, isAdmin: user?.role === 'admin', isDelivery: !!user?.isDelivery,
+      isSeller: user?.sellerStatus === 'approved',
       login, register, verifyCode, resendCode, googleSignIn, refreshUser, logout,
     }}>
       {children}

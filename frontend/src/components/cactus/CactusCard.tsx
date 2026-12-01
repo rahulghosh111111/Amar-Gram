@@ -72,6 +72,9 @@ export function CactusCard({ cactus }: CactusCardProps) {
         {cactus.nameBn && (
           <p lang="bn" className="text-[13px] text-gray-500 dark:text-gray-400 leading-snug truncate">{cactus.nameBn}</p>
         )}
+        {cactus.sellerName && (
+          <p className="text-[11px] text-gray-400 truncate">🏪 by {cactus.sellerName}</p>
+        )}
         {cactus.packSize && (
           <span className="self-start text-[11px] font-medium px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
             {cactus.packSize}

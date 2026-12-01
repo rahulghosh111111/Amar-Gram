@@ -342,6 +342,18 @@ export function CactusDetailPage() {
             <span className="text-sm text-gray-400">{cactus.packSize ? `per ${cactus.packSize}` : 'price'}</span>
           </div>
 
+          {/* Who sells it (the e-commerce rules ask marketplaces to show the seller) */}
+          <p className="text-sm text-gray-500 dark:text-gray-400 -mt-2">
+            Sold by <span className="font-semibold text-gray-800 dark:text-gray-200">{cactus.sellerName ?? 'Amar Gram'}</span>
+            {cactus.sellerName && cactus.sellerCity && <>, {cactus.sellerCity}{cactus.sellerState ? `, ${cactus.sellerState}` : ''}</>}
+            {cactus.sellerName && <span className="text-gray-400"> · delivered by Amar Gram</span>}
+          </p>
+          {cactus.reviewStatus && cactus.reviewStatus !== 'approved' && (
+            <p className="text-sm rounded-xl px-4 py-3 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300">
+              👀 Preview only: {cactus.reviewStatus === 'pending' ? 'waiting for Amar Gram to review it. Customers cannot see it yet.' : `rejected: ${cactus.reviewNote ?? ''}`}
+            </p>
+          )}
+
           {/* Pack, dates and SKU from the inventory */}
           {details.length > 0 && (
             <dl className="grid grid-cols-2 gap-px rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-200 dark:bg-gray-700">

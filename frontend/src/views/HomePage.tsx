@@ -135,7 +135,7 @@ export function HomePage() {
 
           <div className="flex flex-col items-center gap-5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/amargram-logo.png" alt="Amar Gram – আমার গ্রাম" width={570} height={516}
+            <img src="/brand/amargram-logo.png" alt="Amar Gram – আমার গ্রাম" width={531} height={500}
               className="w-full max-w-[18rem] sm:max-w-[22rem] xl:max-w-[26rem] h-auto drop-shadow-sm" />
             <ul className="hidden sm:flex flex-col gap-2 bg-white/95 dark:bg-gray-900/95 backdrop-blur rounded-2xl shadow-xl border border-forest-100 dark:border-gray-800 px-4 py-3 text-[13px]">
               {HIGHLIGHTS.map(h => (

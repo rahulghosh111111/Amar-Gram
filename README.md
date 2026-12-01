@@ -21,6 +21,25 @@ and **Out of stock** filters show what needs attention.
 - **Expiry date**: a product past its expiry date can't be bought until its date or stock is updated.
 - **Search** matches English names, Bengali names and SKUs.
 
+### Sellers (other shops selling on Amar Gram)
+
+Like Amazon / Flipkart marketplaces, other shop owners can sell through Amar Gram:
+
+1. **Apply** on `/sell` (sidebar → *Sell on Amar Gram*): shop and pickup address, PAN, GSTIN
+   (optional), FSSAI number (required to sell food), bank account / UPI for payouts, and the seller terms.
+2. **Admin approves** in Admin dashboard → *Sellers* → *Seller applications* (or rejects / suspends with
+   a reason the seller sees) and can set that seller's commission.
+3. **Seller lists products** on `/seller` (*Seller Dashboard*). Every new product and every edit waits in
+   *Products to review* until an admin approves it; only then do customers see it ("Sold by <shop>").
+4. **Orders**: customers pay Amar Gram. Each sold item records the seller and commission. The seller sees
+   what to pack and marks it packed; Amar Gram delivers.
+5. **Payouts**: after delivery, *Payouts due* shows what each seller is owed (sale − commission) with their
+   bank details. Pay from your bank / UPI, then record the UTR there; the seller sees it under *Earnings*.
+
+`SELLER_COMMISSION_RATE` in `backend/.env` is the default commission (0.10 = 10 %). Suspending a seller hides
+all their products. Have the seller terms (`frontend/src/utils/seller.ts`) checked by a lawyer / CA, and ask your
+CA about GST TCS and income-tax TDS on marketplace sales before taking on sellers.
+
 Catalogue, cart, checkout with **Razorpay** online payments (UPI / Google Pay, cards,
 netbanking, wallets), live auctions, and an admin dashboard. Also:
 
