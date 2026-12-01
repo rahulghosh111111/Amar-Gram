@@ -15,6 +15,8 @@ import { formatDate } from '../../utils/grocery';
 import { BUSINESS_TYPES, SELLER_STATUS, pct, type Seller } from '../../utils/seller';
 import type { SellerStatus } from '../../context/AuthContext';
 import { cn } from '../../utils/cn';
+import { AD_STATUS, type SellerAd } from '../seller/AdvertiseTab';
+import { formatDay } from '../../utils/http';
 
 interface ReviewItem {
   id: number; name: string; nameBn: string | null; description: string | null; basePrice: number; categoryName: string;
@@ -27,22 +29,23 @@ interface PayoutDue {
 }
 interface PayoutData { due: PayoutDue[]; history: { id: number; amount: number; reference: string; note: string | null; paidAt: string; shopName: string }[] }
 
-type Section = 'applications' | 'reviews' | 'payouts';
-const box = 'bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden';
-const input = 'px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100';
+type Section = 'applications' | 'reviews' | 'ads' | 'payouts';
+const box = 'bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden';
+const input = 'px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-cream dark:bg-gray-800 text-gray-900 dark:text-gray-100';
 
 export function SellersPanel() {
   const [section, setSection] = useState<Section>('applications');
-  const [counts, setCounts] = useState<{ pending: number; reviews: number; payouts: number }>({ pending: 0, reviews: 0, payouts: 0 });
+  const [counts, setCounts] = useState<{ pending: number; reviews: number; ads: number; payouts: number }>({ pending: 0, reviews: 0, ads: 0, payouts: 0 });
 
   const refreshCounts = useCallback(async () => {
     try {
-      const [s, r, p] = await Promise.all([
+      const [s, r, p, a] = await Promise.all([
         jsonFetch<{ counts: Record<string, number> }>('/api/admin/sellers?status=pending'),
         jsonFetch<ReviewItem[]>('/api/admin/product-reviews'),
         jsonFetch<PayoutData>('/api/admin/payouts'),
+        jsonFetch<{ counts: { pending: number } }>('/api/admin/ads?status=pending'),
       ]);
-      setCounts({ pending: s.counts.pending ?? 0, reviews: r.length, payouts: p.due.length });
+      setCounts({ pending: s.counts.pending ?? 0, reviews: r.length, ads: a.counts.pending ?? 0, payouts: p.due.length });
     } catch { /* counts stay */ }
   }, []);
   useEffect(() => { refreshCounts(); }, [refreshCounts]);
@@ -50,6 +53,7 @@ export function SellersPanel() {
   const TABS: { key: Section; label: string; n: number }[] = [
     { key: 'applications', label: 'Seller applications', n: counts.pending },
     { key: 'reviews',      label: 'Products to review',   n: counts.reviews },
+    { key: 'ads',          label: 'Ads',                  n: counts.ads },
     { key: 'payouts',      label: 'Payouts due',          n: counts.payouts },
   ];
 
@@ -72,6 +76,7 @@ export function SellersPanel() {
       </div>
       {section === 'applications' && <Applications onChange={refreshCounts} />}
       {section === 'reviews'      && <Reviews onChange={refreshCounts} />}
+      {section === 'ads'          && <Ads onChange={refreshCounts} />}
       {section === 'payouts'      && <Payouts onChange={refreshCounts} />}
     </section>
   );
@@ -275,6 +280,72 @@ function Payouts({ onChange }: { onChange: () => void }) {
             ))}
           </ul>
         </details>
+      )}
+    </div>
+  );
+}
+
+// ── Ads ──────────────────────────────────────────────────────────────────────
+// Sellers pay by UPI and enter the reference. Check the money arrived in your
+// UPI / bank app, then approve: the ad starts now and runs for the paid months.
+function Ads({ onChange }: { onChange: () => void }) {
+  const { showToast } = useToast();
+  const [filter, setFilter] = useState<'pending' | 'active' | 'expired' | 'rejected'>('pending');
+  const [data, setData] = useState<{ ads: SellerAd[]; counts: { pending: number; active: number }; upiId: string | null } | null>(null);
+  const load = useCallback(() =>
+    jsonFetch<{ ads: SellerAd[]; counts: { pending: number; active: number }; upiId: string | null }>(`/api/admin/ads?status=${filter}`)
+      .then(setData).catch(() => setData({ ads: [], counts: { pending: 0, active: 0 }, upiId: null })), [filter]);
+  useEffect(() => { load(); }, [load]);
+
+  const review = async (ad: SellerAd, action: 'approve' | 'reject') => {
+    let note = '';
+    if (action === 'reject') { note = window.prompt('Why is the ad rejected? (e.g. payment not received)') ?? ''; if (!note.trim()) return; }
+    else if (!window.confirm(`Did you receive ${formatPrice(ad.amount)} with reference ${ad.paymentRef}? The ad will start now for ${ad.months} month(s).`)) return;
+    try {
+      await jsonFetch(`/api/admin/ads/${ad.id}/review`, { method: 'POST', json: { action, note } });
+      showToast(action === 'approve' ? `Ad for ${ad.productName} is live 📣` : 'Ad rejected');
+      load(); onChange();
+    } catch (err) { showToast(err instanceof Error ? err.message : 'Could not update', 'error'); }
+  };
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2 px-5 py-3 border-b border-gray-100 dark:border-gray-800">
+        {(['pending', 'active', 'expired', 'rejected'] as const).map(f => (
+          <button key={f} onClick={() => setFilter(f)}
+            className={cn('px-3 py-1 rounded-full text-xs font-semibold border', filter === f ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 border-transparent' : 'border-gray-200 dark:border-gray-700 text-gray-500')}>
+            {{ pending: 'Check payment', active: 'Running', expired: 'Ended', rejected: 'Rejected / cancelled' }[f]}
+            {f === 'pending' && data?.counts.pending ? ` (${data.counts.pending})` : ''}{f === 'active' && data?.counts.active ? ` (${data.counts.active})` : ''}
+          </button>
+        ))}
+        {data?.upiId && <span className="ml-auto text-[11px] text-gray-400">Sellers pay to {data.upiId}</span>}
+      </div>
+      {!data ? <p className="p-8 text-center text-gray-400 text-sm">Loading…</p> : data.ads.length === 0 ? (
+        <p className="p-10 text-center text-gray-400 text-sm">No ads here.</p>
+      ) : (
+        <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+          {data.ads.map((ad, i) => (
+            <li key={ad.id} className="flex flex-wrap items-center gap-4 px-5 py-3">
+              {filter === 'active' && <span className="w-7 text-center font-bold text-forest-700 dark:text-forest-300">#{i + 1}</span>}
+              <div className="flex-1 min-w-[220px]">
+                <p className="font-semibold text-gray-900 dark:text-white">{ad.productName} <span className="text-xs font-normal text-gray-400">· {ad.shopName}</span></p>
+                <p className="text-xs text-gray-500">{ad.categoryName}{ad.headline ? ` · "${ad.headline}"` : ''}</p>
+                <p className="text-xs text-gray-500">
+                  {formatPrice(ad.monthlyBid)}/month × {ad.months} = <strong>{formatPrice(ad.amount)}</strong> · ref <span className="font-mono">{ad.paymentRef}</span>
+                  {ad.endsAt && ad.status !== 'pending' && <> · until {formatDay(ad.endsAt)}</>}
+                </p>
+                {ad.reviewNote && <p className="text-xs text-red-600">Reason: {ad.reviewNote}</p>}
+              </div>
+              <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full', AD_STATUS[ad.status].cls)}>{AD_STATUS[ad.status].label}</span>
+              {ad.status === 'pending' && (
+                <div className="flex gap-1.5">
+                  <button onClick={() => review(ad, 'approve')} className="px-3 py-1.5 text-xs rounded-lg bg-forest-600 text-white font-semibold">Payment received · Start</button>
+                  <button onClick={() => review(ad, 'reject')} className="px-3 py-1.5 text-xs rounded-lg border border-red-300 text-red-600 font-semibold">Reject</button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

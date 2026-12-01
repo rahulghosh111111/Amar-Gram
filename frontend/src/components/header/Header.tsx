@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { BrandMark }   from '../brand/BrandMark';
+import { HeaderSearch } from './HeaderSearch';
 
 interface HeaderProps {
   onMenuClick:   () => void;
@@ -13,8 +14,6 @@ const BREADCRUMBS: Record<string, { root: string; page: string }> = {
   '/home':       { root: 'Amar Gram', page: 'Shop' },
   '/product':    { root: 'Amar Gram', page: 'Product Details' },
   '/categories': { root: 'Amar Gram', page: 'Categories' },
-  '/auctions':   { root: 'Amar Gram', page: 'Live Auctions' },
-  '/my-bids':    { root: 'Amar Gram', page: 'My Bids' },
   '/admin':      { root: 'Amar Gram', page: 'Admin Dashboard' },
   '/track':      { root: 'My Orders', page: 'Track Order' },
   '/deliveries': { root: 'Amar Gram', page: 'My Deliveries' },
@@ -69,13 +68,8 @@ export function Header({ onMenuClick, theme, onToggleTheme }: HeaderProps) {
       {/* Right — search + theme toggle */}
       <div className="flex items-center gap-3">
 
-        {/* Search bar (decorative — hook up to router search if needed) */}
-        <div className="hidden sm:flex items-center gap-2 bg-white/10 border border-white/15 rounded-lg px-3 py-1.5 text-sm text-white/60 cursor-pointer hover:border-white/40 transition-colors min-w-[180px]">
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
-          </svg>
-          Search groceries...
-        </div>
+        {/* Product search (suggestions while typing) */}
+        <HeaderSearch className="hidden sm:block w-56 md:w-72" />
 
         {/* Dark/Light toggle */}
         <button
@@ -88,7 +82,7 @@ export function Header({ onMenuClick, theme, onToggleTheme }: HeaderProps) {
         >
           <span
             className={`
-              absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-sm
+              absolute top-0.5 left-0.5 w-5 h-5 bg-cream rounded-full shadow-sm
               flex items-center justify-center text-xs
               transition-transform duration-300
               ${isDark ? 'translate-x-6' : 'translate-x-0'}

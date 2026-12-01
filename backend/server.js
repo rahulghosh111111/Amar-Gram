@@ -21,6 +21,7 @@ import { registerAccountRoutes, userPayload } from './accounts.js';
 import { registerStockRoutes, takeStock, returnStock, groceryFields } from './stock.js';
 import { registerFulfilmentRoutes, whatsappNumber, cancellableSql } from './fulfilment.js';
 import { registerSellerRoutes, VISIBLE_SQL } from './sellers.js';
+import { registerAdRoutes, AD_BID_SQL } from './ads.js';
 import { checkDelivery, deliverySettings } from './geo.js';
 
 dotenv.config();
@@ -228,6 +229,7 @@ registerAccountRoutes(app, featureDeps);
 const stock  = registerStockRoutes(app, featureDeps);
 const fulfil = registerFulfilmentRoutes(app, featureDeps);
 const sellers = registerSellerRoutes(app, featureDeps);   // marketplace: other shops selling on Amar Gram
+registerAdRoutes(app, featureDeps);                       // sellers' paid ads (sponsored products)
 
 /** The signed-in user's id, or null (for routes that work with or without login). */
 function optionalUserId(req) {
@@ -321,42 +323,6 @@ app.get('/api/auth/me', authenticate, async (req, res) => {
 });
 
 // ════════════════════════════════════════════════════════════
-//  AUTH — MY BIDS  (protected)
-// ════════════════════════════════════════════════════════════
-app.get('/api/auth/my-bids', authenticate, async (req, res) => {
-  try {
-    const { rows } = await pool.query(
-      `SELECT
-         b.id,
-         b.amount::float            AS "myAmount",
-         b.placed_at                AS "placedAt",
-         a.id                       AS "auctionId",
-         a.current_price::float     AS "currentPrice",
-         a.ends_at                  AS "endsAt",
-         a.is_active                AS "isActive",
-         c.id                       AS "cactusId",
-         c.name                     AS "cactusName",
-         (SELECT url FROM media WHERE cactus_id=c.id AND type='Image' ORDER BY sort_order ASC LIMIT 1) AS "thumbnailUrl",
-         CASE
-           WHEN NOT a.is_active OR a.ends_at<=NOW() THEN
-             CASE WHEN b.amount>=a.current_price THEN 'won' ELSE 'lost' END
-           ELSE
-             CASE WHEN b.amount>=a.current_price THEN 'winning' ELSE 'outbid' END
-         END AS status
-       FROM bid b
-       JOIN auction a ON a.id=b.auction_id
-       JOIN cactus  c ON c.id=a.cactus_id
-       WHERE b.user_id=$1
-       ORDER BY b.placed_at DESC`,
-      [req.userId],
-    );
-    res.json(rows);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// ════════════════════════════════════════════════════════════
 //  AUTH — MY ORDERS  (protected)
 // ════════════════════════════════════════════════════════════
 app.get('/api/auth/my-orders', authenticate, async (req, res) => {
@@ -417,6 +383,47 @@ app.get('/api/categories', async (req, res) => {
   }
 });
 
+// Categories page: every category that has products, each with its first
+// products (paid ads first, then the inventory sheet's order). ?per=10
+app.get('/api/categories/browse', async (req, res) => {
+  const per = Math.min(Math.max(parseInt(req.query.per) || 10, 1), 24);
+  try {
+    const { rows } = await pool.query(
+      `WITH ranked AS (
+         SELECT c.id, c.name, c.name_bn AS "nameBn", c.description, c.base_price::float AS "basePrice",
+                c.pack_size AS "packSize", c.stock_qty AS "stockQty", c.sku,
+                to_char(c.expiry_date, 'YYYY-MM-DD') AS "expiryDate",
+                cat.name AS "categoryName", cat.id AS "categoryId",
+                COALESCE(c.rating,0)::float AS "rating", COALESCE(c.rating_count,0)::int AS "ratingCount",
+                c.in_stock AS "inStock", c.seller_id AS "sellerId",
+                (SELECT shop_name FROM sellers WHERE id=c.seller_id) AS "sellerName",
+                ${AD_BID_SQL} IS NOT NULL AS "sponsored",
+                (SELECT url FROM media WHERE cactus_id=c.id AND type='Image' ORDER BY sort_order ASC NULLS LAST LIMIT 1) AS "thumbnailUrl",
+                ROW_NUMBER() OVER (PARTITION BY c.category_id ORDER BY ${AD_BID_SQL} DESC NULLS LAST, c.sku ASC NULLS LAST, c.id ASC) AS rn,
+                COUNT(*) OVER (PARTITION BY c.category_id) AS total
+         FROM cactus c JOIN categories cat ON cat.id=c.category_id
+         WHERE NOT c.archived AND ${VISIBLE_SQL}
+       )
+       SELECT * FROM ranked WHERE rn <= $1 ORDER BY "categoryName", rn`, [per]);
+    const { rows: cats } = await pool.query('SELECT id, name, name_bn AS "nameBn" FROM categories ORDER BY name');
+    const byCat = new Map();
+    for (const { rn, total, ...p } of rows) {
+      if (!byCat.has(p.categoryId)) byCat.set(p.categoryId, { total: Number(total), products: [], firstSku: 'ZZZ' });
+      const entry = byCat.get(p.categoryId);
+      entry.products.push(p);
+      if (p.sku && p.sku < entry.firstSku) entry.firstSku = p.sku;
+    }
+    // Same order as the inventory sheet (rice & grains first), sellers-only categories last
+    const ordered = cats.filter(c => byCat.has(c.id)).sort((x, y) => byCat.get(x.id).firstSku.localeCompare(byCat.get(y.id).firstSku) || x.name.localeCompare(y.name));
+    res.json(ordered.map(c => ({
+      id: c.id, name: c.name, nameBn: c.nameBn, productCount: byCat.get(c.id).total, products: byCat.get(c.id).products,
+    })));
+  } catch (err) {
+    console.error('GET /api/categories/browse:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ════════════════════════════════════════════════════════════
 //  CACTUS — LIST
 // ════════════════════════════════════════════════════════════
@@ -441,7 +448,7 @@ app.get('/api/cactus', async (req, res) => {
       'price-desc': 'c.base_price DESC, c.id ASC',
       'name':       'c.name ASC, c.id ASC',
       'newest':     'c.id DESC',
-    }[sort] ?? 'c.sku ASC NULLS LAST, c.id ASC';   // default: the inventory sheet's order (by SKU)
+    }[sort] ?? `${AD_BID_SQL} DESC NULLS LAST, c.sku ASC NULLS LAST, c.id ASC`;   // default: paid ads first (highest price on top), then the inventory sheet's order
     const countParams = [...params];
     params.push(limit, offset);
 
@@ -455,9 +462,9 @@ app.get('/api/cactus', async (req, res) => {
              COALESCE(c.rating_count,0)::int AS "ratingCount",
              c.in_stock AS "inStock",
              c.seller_id AS "sellerId", (SELECT shop_name FROM sellers WHERE id=c.seller_id) AS "sellerName",
-             (SELECT url FROM media WHERE cactus_id=c.id AND type='Image' ORDER BY sort_order ASC NULLS LAST LIMIT 1) AS "thumbnailUrl",
-             CASE WHEN EXISTS (SELECT 1 FROM auction a WHERE a.cactus_id=c.id AND a.is_active=true AND a.ends_at>NOW())
-               THEN true ELSE false END AS "hasAuction"
+             ${AD_BID_SQL} IS NOT NULL AS "sponsored",
+             (SELECT url FROM media WHERE cactus_id=c.id AND type='Image' ORDER BY sort_order ASC NULLS LAST LIMIT 1) AS "thumbnailUrl"
+
       FROM cactus c LEFT JOIN categories cat ON cat.id=c.category_id
       ${where} ORDER BY ${orderBy}
       LIMIT $${params.length-1} OFFSET $${params.length}`;
@@ -511,14 +518,8 @@ app.get('/api/cactus/:id', async (req, res) => {
     const mediaRes   = await pool.query(
       `SELECT id, type, url, COALESCE(sort_order,0) AS "sortOrder"
        FROM media WHERE cactus_id=$1 ORDER BY sort_order ASC NULLS LAST, id ASC`, [id]);
-    const auctionRes = await pool.query(
-      `SELECT a.id, a.cactus_id AS "cactusId", a.start_price::float AS "startPrice",
-              a.current_price::float AS "currentPrice", a.bid_increment::float AS "bidIncrement",
-              a.ends_at AS "endsAt", a.is_active AS "isActive",
-              (SELECT COUNT(*)::int FROM bid WHERE auction_id=a.id) AS "totalBids"
-       FROM auction a WHERE a.cactus_id=$1 AND a.is_active=true AND a.ends_at>NOW() ORDER BY a.id DESC LIMIT 1`, [id]);
 
-    res.json({ ...cactusRes.rows[0], media: mediaRes.rows, auction: auctionRes.rows[0] ?? null });
+    res.json({ ...cactusRes.rows[0], media: mediaRes.rows });
   } catch (err) {
     console.error(`GET /api/cactus/${id}:`, err.message);
     res.status(500).json({ error: err.message });
@@ -549,10 +550,6 @@ app.post('/api/cactus', sellers.productEditor, async (req, res) => {
     const description  = str(fields.description)?.trim();
     const categoryId   = parseInt(str(fields.categoryId));
     const basePrice    = parseFloat(str(fields.basePrice));
-    const forAuction   = req.isAdmin && str(fields.forAuction) === 'true';   // only admins run auctions
-    const startPrice   = parseFloat(str(fields.startPrice)   || '0');
-    const bidIncrement = parseFloat(str(fields.bidIncrement) || '2.5');
-    const auctionHours = parseFloat(str(fields.auctionHours) || '48');
     const videoUrl     = str(fields.videoUrl)?.trim();
     const extra        = groceryFields(fields);
 
@@ -605,14 +602,6 @@ app.post('/api/cactus', sellers.productEditor, async (req, res) => {
         );
       }
 
-      if (forAuction) {
-        const endsAt = new Date(Date.now() + auctionHours * 3_600_000);
-        await client.query(
-          `INSERT INTO auction (cactus_id, start_price, current_price, bid_increment, ends_at, is_active)
-           VALUES ($1,$2,$3,$4,$5,true)`,
-          [cactusId, startPrice || basePrice, startPrice || basePrice, bidIncrement, endsAt],
-        );
-      }
 
       await client.query('COMMIT');
       console.log(`✅ Cactus #${cactusId} "${name}" created with ${uploadedUrls.length} blob image(s)`);
@@ -800,146 +789,36 @@ app.delete('/api/cactus/:id', sellers.productEditor, async (req, res) => {
 // ════════════════════════════════════════════════════════════
 app.get('/api/admin/stats', adminOnly, async (req, res) => {
   try {
-    const [species, auctions, bids, bidders, revenue, weekly] = await Promise.all([
-      pool.query(`SELECT COUNT(*)::int AS count FROM cactus`),
-      pool.query(`SELECT COUNT(*)::int AS count FROM auction WHERE is_active=true AND ends_at>NOW()`),
-      pool.query(`SELECT COUNT(*)::int AS count, COALESCE(SUM(amount),0)::float AS total FROM bid WHERE placed_at>=NOW()-INTERVAL '24 hours'`),
-      pool.query(`SELECT COUNT(DISTINCT user_id)::int AS count FROM bid`),
-      pool.query(`SELECT COALESCE(SUM(current_price),0)::float AS total FROM auction WHERE is_active=false`),
-      pool.query(`SELECT TO_CHAR(DATE_TRUNC('day',placed_at),'Dy') AS day, COALESCE(SUM(amount),0)::float AS revenue, COUNT(*)::int AS bid_count FROM bid WHERE placed_at>=NOW()-INTERVAL '7 days' GROUP BY DATE_TRUNC('day',placed_at) ORDER BY DATE_TRUNC('day',placed_at) ASC`),
+    const PAID = `o.payment_status='paid' AND o.status <> 'cancelled'`;
+    const [products, today, sellersRes, adsRes, weekly] = await Promise.all([
+      pool.query(`SELECT COUNT(*) FILTER (WHERE NOT archived)::int AS count,
+                         COUNT(*) FILTER (WHERE NOT archived AND seller_id IS NOT NULL)::int AS from_sellers FROM cactus`),
+      pool.query(`SELECT COUNT(*)::int AS orders, COALESCE(SUM(o.total) FILTER (WHERE ${PAID}), 0)::float AS revenue
+                  FROM orders o WHERE o.created_at >= DATE_TRUNC('day', NOW()) AND o.status <> 'cancelled'`),
+      pool.query(`SELECT COUNT(*) FILTER (WHERE status='approved')::int AS approved,
+                         COUNT(*) FILTER (WHERE status='pending')::int AS pending FROM sellers`),
+      pool.query(`SELECT COUNT(*) FILTER (WHERE status='active' AND ends_at > NOW())::int AS active,
+                         COALESCE(SUM(amount) FILTER (WHERE status IN ('active','expired') AND paid_at >= DATE_TRUNC('month', NOW())), 0)::float AS month_income
+                  FROM product_ads`),
+      pool.query(`SELECT TO_CHAR(DATE_TRUNC('day', o.created_at), 'Dy') AS day, COALESCE(SUM(o.total), 0)::float AS revenue, COUNT(*)::int AS orders
+                  FROM orders o WHERE ${PAID} AND o.created_at >= NOW() - INTERVAL '7 days'
+                  GROUP BY DATE_TRUNC('day', o.created_at)`),
     ]);
-    const weekMap = {};
-    for (const row of weekly.rows) weekMap[row.day] = row;
+    const weekMap = Object.fromEntries(weekly.rows.map(r => [r.day, r]));
     const weeklyChart = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => ({
-      day: d, revenue: parseFloat(weekMap[d]?.revenue ?? 0), bidCount: parseInt(weekMap[d]?.bid_count ?? 0),
+      day: d, revenue: Number(weekMap[d]?.revenue ?? 0), orders: Number(weekMap[d]?.orders ?? 0),
     }));
     res.json({
-      totalSpecies:   species.rows[0].count,
-      liveAuctions:   auctions.rows[0].count,
-      bidsToday:      bids.rows[0].count,
-      bidsTodayValue: bids.rows[0].total,
-      uniqueBidders:  bidders.rows[0].count,
-      totalRevenue:   revenue.rows[0].total,
+      totalProducts:   products.rows[0].count,
+      sellerProducts:  products.rows[0].from_sellers,
+      ordersToday:     today.rows[0].orders,
+      revenueToday:    today.rows[0].revenue,
+      sellersApproved: sellersRes.rows[0].approved,
+      sellersPending:  sellersRes.rows[0].pending,
+      activeAds:       adsRes.rows[0].active,
+      adIncomeMonth:   adsRes.rows[0].month_income,
       weeklyChart,
     });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// ════════════════════════════════════════════════════════════
-//  AUCTIONS — GET ALL ACTIVE
-// ════════════════════════════════════════════════════════════
-app.get('/api/auctions/active', async (req, res) => {
-  try {
-    const { rows } = await pool.query(`
-      SELECT
-        c.id                AS "cactusId",
-        c.name              AS "cactusName",
-        c.description       AS "description",
-        cat.name            AS "categoryName",
-        c.base_price::float AS "basePrice",
-        (SELECT url FROM media WHERE cactus_id = c.id AND type = 'Image'
-         ORDER BY sort_order ASC NULLS LAST LIMIT 1) AS "thumbnailUrl",
-        a.id                          AS "auctionId",
-        a.start_price::float          AS "startPrice",
-        a.current_price::float        AS "currentPrice",
-        a.bid_increment::float        AS "bidIncrement",
-        a.ends_at                     AS "endsAt",
-        a.is_active                   AS "isActive",
-        (SELECT COUNT(*)::int FROM bid WHERE auction_id = a.id) AS "totalBids"
-      FROM auction a
-      JOIN cactus c ON c.id = a.cactus_id
-      LEFT JOIN categories cat ON cat.id = c.category_id
-      WHERE a.is_active = true AND a.ends_at > NOW()
-      ORDER BY a.ends_at ASC
-    `);
-    console.log(`GET /api/auctions/active → ${rows.length} active auctions`);
-    res.json(rows);
-  } catch (err) {
-    console.error('GET /api/auctions/active:', err.message);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// ════════════════════════════════════════════════════════════
-//  AUCTION — GET SINGLE
-// ════════════════════════════════════════════════════════════
-app.get('/api/auction/:cactusId', async (req, res) => {
-  const cactusId = parseInt(req.params.cactusId);
-  try {
-    const result = await pool.query(
-      `SELECT a.id, a.cactus_id AS "cactusId", a.start_price::float AS "startPrice",
-              a.current_price::float AS "currentPrice", a.bid_increment::float AS "bidIncrement",
-              a.ends_at AS "endsAt", a.is_active AS "isActive",
-              (SELECT COUNT(*)::int FROM bid WHERE auction_id=a.id) AS "totalBids"
-       FROM auction a WHERE a.cactus_id=$1 AND a.is_active=true AND a.ends_at>NOW() ORDER BY a.id DESC LIMIT 1`,
-      [cactusId],
-    );
-    if (!result.rows.length) return res.status(404).json({ error: 'No active auction' });
-    res.json(result.rows[0]);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// ════════════════════════════════════════════════════════════
-//  AUCTION — BID  (protected)
-// ════════════════════════════════════════════════════════════
-app.post('/api/auction/bid', authenticate, async (req, res) => {
-  const { cactusId, amount } = req.body ?? {};
-  const bidAmount = parseFloat(amount);
-  if (!cactusId || isNaN(bidAmount) || bidAmount <= 0)
-    return res.status(400).json({ error: 'cactusId and amount are required' });
-
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const aucResult = await client.query(
-      `SELECT id, current_price AS "currentPrice", ends_at AS "endsAt"
-       FROM auction WHERE cactus_id=$1 AND is_active=true FOR UPDATE`,
-      [cactusId],
-    );
-    if (!aucResult.rows.length) throw new Error('No active auction');
-    const auc = aucResult.rows[0];
-    if (new Date(auc.endsAt) <= new Date()) throw new Error('Auction has ended');
-    if (bidAmount <= parseFloat(auc.currentPrice))
-      throw new Error(`Bid must exceed $${parseFloat(auc.currentPrice).toFixed(2)}`);
-
-    const bidResult = await client.query(
-      `INSERT INTO bid (auction_id, user_id, amount, placed_at)
-       VALUES ($1,$2,$3,NOW()) RETURNING id, amount::float, placed_at AS "placedAt"`,
-      [auc.id, req.userId, bidAmount],
-    );
-    await client.query(`UPDATE auction SET current_price=$1, updated_at=NOW() WHERE id=$2`, [bidAmount, auc.id]);
-    await client.query('COMMIT');
-    console.log(`✅ Bid $${bidAmount} placed by ${req.userId} on cactus #${cactusId}`);
-
-    const userRes = await pool.query('SELECT username FROM users WHERE id=$1', [req.userId]);
-    res.status(201).json({ ...bidResult.rows[0], username: userRes.rows[0]?.username ?? req.userId });
-  } catch (err) {
-    await client.query('ROLLBACK');
-    console.error('POST /api/auction/bid:', err.message);
-    res.status(400).json({ error: err.message });
-  } finally {
-    client.release();
-  }
-});
-
-// ════════════════════════════════════════════════════════════
-//  BID HISTORY
-// ════════════════════════════════════════════════════════════
-app.get('/api/auction/history/:cactusId', async (req, res) => {
-  const cactusId = parseInt(req.params.cactusId);
-  try {
-    const result = await pool.query(
-      `SELECT b.id, COALESCE(u.username, b.user_id::text) AS username,
-              b.amount::float AS amount, b.placed_at AS "placedAt"
-       FROM bid b JOIN auction a ON a.id=b.auction_id LEFT JOIN users u ON u.id=b.user_id
-       WHERE a.cactus_id=$1 ORDER BY b.placed_at DESC LIMIT 50`,
-      [cactusId],
-    );
-    res.json(result.rows);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

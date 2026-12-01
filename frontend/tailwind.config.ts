@@ -4,9 +4,10 @@ import type { Config } from 'tailwindcss';
 // The main scale is still called "forest" so every class in the code keeps working.
 //   forest-600      #B4532A  Village Orange     — navigation bar, main headings, primary buttons
 //   terracotta-500  #C24A35  Brick Red          — Buy Now / Pay buttons, sale badges, prices
-//   mint            #FFF4EA  Warm Cream         — page background
+//   mint            #FDEBDB  Light Apricot      — page background
+//   cream           #FFF6EC  Light Orange Cream — cards, panels, inputs (instead of white)
 //   alabaster       #FBF8F2  Soft off-white     — behind the logo
-//   sage            #FBEDE3  Peach Tint         — product cards, review boxes, category banners
+//   sage            #FBE2CF  Peach Tint         — picture areas, review boxes, category banners
 const config: Config = {
   content: ['./src/**/*.{ts,tsx}'],
   darkMode: 'class',
@@ -43,9 +44,10 @@ const config: Config = {
           900: '#481A13',
           950: '#2A0F0B',
         },
-        mint:      '#FFF4EA',
+        mint:      '#FDEBDB',
+        cream:     '#FFF6EC',
         alabaster: '#FBF8F2',
-        sage:      '#FBEDE3',
+        sage:      '#FBE2CF',
       },
       borderRadius: { xl: '16px' },
     },

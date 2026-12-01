@@ -19,9 +19,10 @@ const nextConfig = {
   async redirects() {
     return [
       { source: '/',           destination: '/home',               permanent: false },
-      { source: '/my-bids',    destination: '/profile?tab=bids',   permanent: false },
-      { source: '/my-orders',  destination: '/profile?tab=orders', permanent: false },
-      { source: '/categories', destination: '/home',               permanent: false },
+      // Auctions and bids were removed: old links go to the nearest page
+      { source: '/my-bids',    destination: '/profile',            permanent: false },
+      { source: '/auctions',   destination: '/categories',         permanent: false },
+      { source: '/my-orders',  destination: '/profile',            permanent: false },
       // Product pages moved from /cactus/:id when the shop became Pushpayan Nursery
       { source: '/cactus/:id', destination: '/product/:id',        permanent: true  },
     ];

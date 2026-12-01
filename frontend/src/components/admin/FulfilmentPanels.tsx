@@ -39,8 +39,8 @@ const VIEWS: { key: View; label: string; icon: string; hint: string }[] = [
   { key: 'all',       label: 'All orders',     icon: '🧾', hint: 'Every order' },
 ];
 
-const panel = 'bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden';
-const input = 'px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500';
+const panel = 'bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden';
+const input = 'px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-cream dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500';
 const pill = (cls?: string) => cn('inline-block px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap', cls);
 
 // ════════════════════════════════════════════════════════════
@@ -119,7 +119,7 @@ export function OrdersPanel({ people }: { people: DeliveryPerson[] }) {
         {VIEWS.map(v => (
           <button key={v.key} title={v.hint} onClick={() => { setView(v.key); setPage(1); setOpen(null); }}
             className={cn('rounded-xl px-3 py-2.5 text-left border transition-colors',
-              view === v.key ? 'bg-forest-600 border-forest-600 text-white' : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 hover:border-forest-300')}>
+              view === v.key ? 'bg-forest-600 border-forest-600 text-white' : 'bg-cream dark:bg-gray-900 border-gray-200 dark:border-gray-700 hover:border-forest-300')}>
             <p className={cn('text-[11px] font-semibold uppercase tracking-wide', view === v.key ? 'text-forest-100' : 'text-gray-400')}>{v.icon} {v.label}</p>
             <p className={cn('font-display text-2xl leading-tight', view === v.key ? 'text-white' : (v.key === 'verify' && (counts?.verify ?? 0) > 0) ? 'text-amber-600' : 'text-gray-900 dark:text-white')}>
               {counts ? counts[v.key] : '–'}

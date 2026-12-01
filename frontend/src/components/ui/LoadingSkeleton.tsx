@@ -18,7 +18,7 @@ function Pulse({ className = '' }: { className?: string }) {
 // ─────────────────────────────────────────────────────────────
 export function CactusCardSkeleton() {
   return (
-    <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+    <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
       {/* Image area */}
       <Pulse className="h-48 rounded-none" />
 
@@ -57,7 +57,7 @@ export function SkeletonGrid({ count = 6 }: { count?: number }) {
 // ─────────────────────────────────────────────────────────────
 export function CategoryCardSkeleton() {
   return (
-    <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-6 space-y-3">
+    <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-6 space-y-3">
       <Pulse className="h-12 w-12 rounded-xl" />
       <Pulse className="h-5 w-32" />
       <Pulse className="h-3 w-full" />
@@ -77,38 +77,6 @@ export function SkeletonCategoryGrid({ count = 4 }: { count?: number }) {
   );
 }
 
-// ─────────────────────────────────────────────────────────────
-// AUCTION CARD skeleton  (used on AuctionsPage)
-// ─────────────────────────────────────────────────────────────
-export function AuctionCardSkeleton() {
-  return (
-    <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex gap-4">
-      {/* Emoji / thumbnail */}
-      <Pulse className="w-20 h-20 rounded-xl flex-shrink-0" />
-
-      <div className="flex-1 space-y-2.5">
-        <Pulse className="h-3 w-24" />
-        <Pulse className="h-5 w-40" />
-        <Pulse className="h-6 w-28" />
-        <Pulse className="h-3 w-20" />
-        <div className="flex gap-2 pt-1">
-          <Pulse className="h-8 flex-1 rounded-lg" />
-          <Pulse className="h-8 w-24 rounded-lg" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function SkeletonAuctionGrid({ count = 4 }: { count?: number }) {
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      {Array.from({ length: count }).map((_, i) => (
-        <AuctionCardSkeleton key={i} />
-      ))}
-    </div>
-  );
-}
 
 // ─────────────────────────────────────────────────────────────
 // DETAIL PAGE skeleton  (used on CactusDetailPage)
@@ -184,7 +152,7 @@ export function SkeletonTable({ rows = 5, cols = 5 }: { rows?: number; cols?: nu
 // ─────────────────────────────────────────────────────────────
 export function StatCardSkeleton() {
   return (
-    <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4 space-y-3">
+    <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4 space-y-3">
       <div className="flex items-center justify-between">
         <Pulse className="h-3 w-24" />
         <Pulse className="h-6 w-6 rounded-md" />

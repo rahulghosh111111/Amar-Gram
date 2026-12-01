@@ -39,7 +39,7 @@ const STAGE_ICONS: Record<string, string> = {
   confirmed: '🧾', quality_check: '🔍', packed: '📦', out_for_delivery: '🚚', ready_for_pickup: '🏡', delivered: '🏠', care_tips: '🌱',
 };
 
-const card = 'bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5';
+const card = 'bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5';
 
 export function TrackOrderPage() {
   const { id } = useParams<{ id: string }>();
@@ -172,7 +172,7 @@ export function TrackOrderPage() {
                   {!last && <span className={cn('absolute left-[19px] top-10 bottom-0 w-0.5', data.stages[i + 1].done ? 'bg-forest-500' : 'bg-gray-200 dark:bg-gray-700')} aria-hidden />}
                   <span className={cn(
                     'relative z-10 w-10 h-10 rounded-full flex items-center justify-center text-lg flex-shrink-0 border-2',
-                    s.done ? 'bg-forest-600 border-forest-600' : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 grayscale opacity-60',
+                    s.done ? 'bg-forest-600 border-forest-600' : 'bg-cream dark:bg-gray-900 border-gray-200 dark:border-gray-700 grayscale opacity-60',
                     s.current && 'ring-4 ring-forest-200 dark:ring-forest-800',
                   )}>
                     {s.done && !s.current ? <span className="text-white text-base font-bold">✓</span> : STAGE_ICONS[s.key]}

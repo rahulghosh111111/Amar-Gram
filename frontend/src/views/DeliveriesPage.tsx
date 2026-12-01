@@ -101,7 +101,7 @@ export function DeliveriesPage() {
       {error && <div className="mb-5 px-4 py-3 rounded-xl bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-sm text-red-600 dark:text-red-400">⚠️ {error}</div>}
 
       {data && data.active.length === 0 && (
-        <div className="text-center py-16 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl">
+        <div className="text-center py-16 bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl">
           <p className="text-5xl mb-3">🛵</p>
           <p className="font-semibold text-gray-700 dark:text-gray-300">No deliveries right now</p>
           <p className="text-sm text-gray-400 mt-1">New orders appear here as soon as the shop assigns them to you.</p>
@@ -114,7 +114,7 @@ export function DeliveriesPage() {
           const late = due && due < today();
           const isToday = due === today();
           return (
-            <div key={o.id} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+            <div key={o.id} className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 bg-sage dark:bg-gray-800 border-b border-forest-100 dark:border-gray-700">
                 <div className="flex items-center gap-3">
                   <span className="font-mono font-bold text-gray-900 dark:text-white">{o.orderNumber}</span>
@@ -172,7 +172,7 @@ export function DeliveriesPage() {
       {data && data.delivered.length > 0 && (
         <div className="mt-8">
           <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Recently delivered</h2>
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl divide-y divide-gray-100 dark:divide-gray-800">
+          <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl divide-y divide-gray-100 dark:divide-gray-800">
             {data.delivered.map(o => (
               <div key={o.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
                 <span className="font-mono font-semibold text-gray-800 dark:text-gray-200">{o.orderNumber}</span>

@@ -31,7 +31,7 @@ export const cactusService = {
 
   /**
    * GET /api/cactus
-   * Returns a paginated list of cacti with price, rating, hasAuction.
+   * Returns a paginated list of products (paid ads first in the default order).
    */
   getAll(
     page        = 1,
@@ -55,7 +55,7 @@ export const cactusService = {
 
   /**
    * GET /api/cactus/:id
-   * Returns full cactus detail including media array and active auction (or null).
+   * Returns full product detail including its photos.
    */
   getById(id: number): Promise<CactusDetail> {
     return http
@@ -89,7 +89,7 @@ export const cactusService = {
 
   /**
    * DELETE /api/cactus/:id
-   * Deletes cactus and all related media / auction / bids.
+   * Deletes a product and its photos (archived instead when it is in past orders).
    */
   delete(id: number): Promise<{ message: string }> {
     return http

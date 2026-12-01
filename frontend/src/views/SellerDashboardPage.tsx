@@ -18,6 +18,7 @@ import { formatDate, expiryState } from '../utils/grocery';
 import { ORDER_STATUS } from '../utils/orderStatus';
 import { REVIEW_STATUS, SELLER_STATUS, pct, type Seller } from '../utils/seller';
 import { cn } from '../utils/cn';
+import { AdvertiseTab } from '../components/seller/AdvertiseTab';
 
 interface SellerProduct {
   id: number; name: string; nameBn: string | null; description: string | null; basePrice: number;
@@ -35,9 +36,9 @@ interface Earnings {
   payouts: { id: number; amount: number; reference: string; note: string | null; paidAt: string }[];
 }
 
-type Tab = 'products' | 'orders' | 'earnings' | 'shop';
-const input = 'w-full px-3 py-2.5 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500';
-const card  = 'rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900';
+type Tab = 'products' | 'orders' | 'earnings' | 'ads' | 'shop';
+const input = 'w-full px-3 py-2.5 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-cream dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500';
+const card  = 'rounded-2xl border border-gray-200 dark:border-gray-700 bg-cream dark:bg-gray-900';
 
 const EMPTY_PRODUCT = { name: '', nameBn: '', categoryId: '', basePrice: '', packSize: '', stockQty: '', sku: '', mfdDate: '', expiryDate: '', description: '' };
 type ProductForm = typeof EMPTY_PRODUCT;
@@ -70,7 +71,7 @@ export function SellerDashboardPage() {
 
   const TABS: { key: Tab; label: string }[] = [
     { key: 'products', label: '🧺 Products' }, { key: 'orders', label: '📦 Orders' },
-    { key: 'earnings', label: '💸 Earnings' }, { key: 'shop', label: '🏪 Shop details' },
+    { key: 'earnings', label: '💸 Earnings' }, { key: 'ads', label: '📣 Advertise' }, { key: 'shop', label: '🏪 Shop details' },
   ];
 
   return (
@@ -85,7 +86,7 @@ export function SellerDashboardPage() {
         {TABS.map(t => (
           <button key={t.key} onClick={() => setTab(t.key)}
             className={cn('px-4 py-2 rounded-full text-sm font-semibold border whitespace-nowrap',
-              tab === t.key ? 'bg-forest-600 border-forest-600 text-white' : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300')}>
+              tab === t.key ? 'bg-forest-600 border-forest-600 text-white' : 'bg-cream dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300')}>
             {t.label}
           </button>
         ))}
@@ -93,6 +94,7 @@ export function SellerDashboardPage() {
       {tab === 'products' && <ProductsTab />}
       {tab === 'orders'   && <OrdersTab />}
       {tab === 'earnings' && <EarningsTab />}
+      {tab === 'ads'      && <AdvertiseTab />}
       {tab === 'shop'     && <ShopTab seller={seller} onSaved={setSeller} />}
     </div>
   );
@@ -206,7 +208,7 @@ function ProductModal({ product, categories, onClose, onSaved }: {
 
   return (
     <div className="fixed inset-0 z-[150] bg-black/50 flex items-center justify-center p-4" onClick={e => e.target === e.currentTarget && onClose()}>
-      <form onSubmit={save} className="bg-white dark:bg-gray-900 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4">
+      <form onSubmit={save} className="bg-cream dark:bg-gray-900 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-gray-900 dark:text-white">{product ? `Edit "${product.name}"` : 'Add a product'}</h2>
           <button type="button" onClick={onClose} className="text-gray-400 text-lg">✕</button>

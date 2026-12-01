@@ -49,7 +49,7 @@ export interface CactusListItem extends GroceryFields, SellerInfo {
   categoryName: string;
   categoryId:   number;
   basePrice:    number;
-  hasAuction:   boolean;   // true = active auction exists
+  sponsored?:   boolean;   // a seller paid to show it first (ad)
   inStock:      boolean;   // false = admin marked it Out of Stock
   thumbnailUrl: string | null;
   rating:       number;    // 0–5, default 0

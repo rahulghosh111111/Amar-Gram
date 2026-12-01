@@ -5,24 +5,16 @@ import { useEffect, useState } from 'react';
 import { ORDER_STATUS } from '../utils/orderStatus';
 import { formatDay } from '../utils/http';
 import { cancelOrderFlow } from '../utils/cancelOrder';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useAuth }      from '../context/AuthContext';
 import { useAuthModal } from '../context/AuthModalContext';
 import { useToast }     from '../context/ToastContext';
 import { cn }           from '../utils/cn';
 import { formatPrice } from '@/utils/money';
 
-interface MyBid { id:number; myAmount:number; currentPrice:number; endsAt:string; isActive:boolean; cactusId:number; cactusName:string; thumbnailUrl:string|null; status:'winning'|'outbid'|'won'|'lost'; placedAt:string; }
 interface OrderItem { name:string; quantity:number; unitPrice:number; thumbnailUrl:string|null; }
 interface MyOrder { id:number; orderNumber:string; status:string; orderStatus:string; paymentStatus:string; total:number; paymentMethod:string; transactionId:string|null; rejectionNote:string|null; createdAt:string; estimatedDelivery:string|null; cancellable:boolean; items:OrderItem[]; }
-type Tab = 'bids' | 'orders';
 
-const STATUS_CFG: Record<string,{label:string;cls:string}> = {
-  winning:              { label:'Winning',              cls:'bg-forest-100 dark:bg-forest-900 text-forest-700 dark:text-forest-300' },
-  outbid:               { label:'Outbid',               cls:'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300' },
-  won:                  { label:'Won',                  cls:'bg-sky-100 dark:bg-sky-900 text-sky-700 dark:text-sky-300' },
-  lost:                 { label:'Lost',                 cls:'bg-gray-100 dark:bg-gray-800 text-gray-500' },
-};
 const ORDER_STATUS_CFG: Record<string,{label:string;cls:string}> = {
   confirmed:            { label:'Confirmed',            cls:'bg-forest-100 dark:bg-forest-900 text-forest-700 dark:text-forest-300' },
   pending:              { label:'Pending',              cls:'bg-gray-100 dark:bg-gray-800 text-gray-500' },
@@ -44,18 +36,13 @@ function Badge({ status, map }: { status:string; map:Record<string,{label:string
   const c = map[status] ?? { label: status, cls: 'bg-gray-100 text-gray-500' };
   return <span className={cn('text-[11px] font-semibold px-2.5 py-1 rounded-full', c.cls)}>{c.label}</span>;
 }
-function timeLeft(endsAt:string) { const ms=new Date(endsAt).getTime()-Date.now(); if(ms<=0) return 'Ended'; const h=Math.floor(ms/3600000),m=Math.floor((ms%3600000)/60000); return h>0?`${h}h ${m}m`:`${m}m`; }
 
 export function ProfilePage() {
   const router               = useRouter();
-  const searchParams         = useSearchParams();
   const { user, isLoggedIn, loading: authLoading } = useAuth();
   const { openModal }        = useAuthModal();
   const { showToast }        = useToast();
 
-  const tabParam: Tab = searchParams?.get('tab') === 'orders' ? 'orders' : 'bids';
-  const [tab,    setTab]    = useState<Tab>(tabParam);
-  const [bids,   setBids]   = useState<MyBid[]>([]);
   const [orders, setOrders] = useState<MyOrder[]>([]);
   const [loading,setLoading]= useState(true);
   const [cancelling, setCancelling] = useState<number|null>(null);
@@ -74,33 +61,28 @@ export function ProfilePage() {
     }
   };
 
-  useEffect(() => { setTab(tabParam); }, [tabParam]);
-  const switchTab = (t: Tab) => { setTab(t); router.replace(`/profile?tab=${t}`, { scroll: false }); };
 
   // Wait until the session check finishes, otherwise a page refresh would
   // bounce logged-in users to /home before /api/auth/me has answered.
   useEffect(() => {
     if (authLoading) return;
-    if (!isLoggedIn) { openModal(tab==='bids' ? 'Please log in to view your bids.' : 'Please log in to view your orders.', 'login'); router.replace('/home'); }
+    if (!isLoggedIn) { openModal('Please log in to view your orders.', 'login'); router.replace('/home'); }
   }, [isLoggedIn, authLoading]);
 
   useEffect(() => {
     if (!isLoggedIn) return;
     setLoading(true);
-    Promise.all([
-      fetch('/api/auth/my-bids',   { credentials: 'include' }).then(r => r.ok ? r.json() : []),
-      fetch('/api/auth/my-orders', { credentials: 'include' }).then(r => r.ok ? r.json() : []),
-    ]).then(([b, o]) => { setBids(Array.isArray(b)?b:[]); setOrders(Array.isArray(o)?o:[]); })
+    fetch('/api/auth/my-orders', { credentials: 'include' }).then(r => r.ok ? r.json() : [])
+      .then(o => setOrders(Array.isArray(o) ? o : []))
       .catch(() => showToast('Failed to load data','error'))
       .finally(() => setLoading(false));
   }, [isLoggedIn]);
 
   if (!user) return null;
-  const winningCount = bids.filter(b=>b.isActive&&b.status==='winning').length;
 
   return (
     <div className="max-w-4xl mx-auto">
-      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-6 mb-6 flex items-center gap-5">
+      <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-6 mb-6 flex items-center gap-5">
         <div className="w-16 h-16 rounded-2xl bg-forest-600 text-white flex items-center justify-center font-display text-2xl flex-shrink-0">
           {user.username.slice(0,2).toUpperCase()}
         </div>
@@ -109,7 +91,7 @@ export function ProfilePage() {
           <p className="text-sm text-gray-400 truncate">{user.email}</p>
         </div>
         <div className="hidden sm:flex gap-3">
-          {[{v:bids.length,l:'Total Bids',c:false},{v:winningCount,l:'Winning',c:true},{v:orders.length,l:'Orders',c:false}].map(({v,l,c})=>(
+          {[{v:orders.length,l:'Orders',c:false},{v:orders.filter(o=>o.orderStatus==='delivered').length,l:'Delivered',c:true}].map(({v,l,c})=>(
             <div key={l} className="text-center px-4 py-2 bg-gray-50 dark:bg-gray-800 rounded-xl">
               <p className={cn('font-display text-xl',c?'text-forest-600 dark:text-forest-400':'text-gray-900 dark:text-white')}>{v}</p>
               <p className="text-[11px] text-gray-400">{l}</p>
@@ -118,56 +100,18 @@ export function ProfilePage() {
         </div>
       </div>
 
-      <div className="flex gap-1 bg-gray-100 dark:bg-gray-800 rounded-xl p-1 mb-6 w-fit">
-        {([{k:'bids' as Tab,i:'📋',l:`My Bids (${bids.length})`},{k:'orders' as Tab,i:'📦',l:`My Orders (${orders.length})`}]).map(({k,i,l})=>(
-          <button key={k} onClick={()=>switchTab(k)} className={cn('flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-medium transition-all duration-200',tab===k?'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm':'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200')}>
-            <span>{i}</span>{l}
-          </button>
-        ))}
-      </div>
+      <h2 className="font-display text-xl text-gray-900 dark:text-white mb-4">📦 My Orders</h2>
 
       {loading && <div className="space-y-3">{[1,2,3].map(i=><div key={i} className="h-20 bg-gray-100 dark:bg-gray-800 rounded-xl animate-pulse"/>)}</div>}
 
-      {/* MY BIDS */}
-      {!loading && tab==='bids' && (
-        bids.length===0 ? (
-          <div className="text-center py-16"><p className="text-5xl mb-4 opacity-30">🔨</p><p className="font-display text-xl text-gray-600 dark:text-gray-400 mb-2">No bids yet</p><button onClick={()=>router.push('/auctions')} className="px-5 py-2.5 bg-forest-600 text-white rounded-xl font-medium hover:bg-forest-700 transition-colors">Browse Auctions</button></div>
-        ) : (
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-gray-50 dark:bg-gray-800 border-b border-gray-100 dark:border-gray-800">
-                  <tr>{['Item','My Bid','Highest Bid','Status','Time Left',''].map(h=><th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">{h}</th>)}</tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                  {bids.map(bid=>{
-                    const cfg=STATUS_CFG[bid.status];
-                    return (
-                      <tr key={bid.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors">
-                        <td className="px-4 py-3"><div className="flex items-center gap-3"><div className="w-10 h-10 rounded-lg bg-forest-50 dark:bg-forest-950 flex-shrink-0 overflow-hidden flex items-center justify-center">{bid.thumbnailUrl?<img src={bid.thumbnailUrl} alt="" className="w-full h-full object-cover"/>:<span className="text-lg">🌵</span>}</div><span className="font-medium text-gray-900 dark:text-white">{bid.cactusName}</span></div></td>
-                        <td className="px-4 py-3 font-medium text-gray-700 dark:text-gray-300">{formatPrice(Number(bid.myAmount))}</td>
-                        <td className="px-4 py-3"><span className={cn('font-semibold',bid.myAmount>=bid.currentPrice?'text-forest-600 dark:text-forest-400':'text-red-500')}>{formatPrice(Number(bid.currentPrice))}</span></td>
-                        <td className="px-4 py-3"><span className={cn('text-[11px] font-semibold px-2.5 py-1 rounded-full',cfg?.cls??'bg-gray-100 text-gray-500')}>{cfg?.label??bid.status}</span></td>
-                        <td className="px-4 py-3 text-gray-400 text-xs">{bid.isActive?timeLeft(bid.endsAt):'Ended'}</td>
-                        <td className="px-4 py-3">{bid.isActive&&bid.status==='outbid'&&<button onClick={()=>router.push(`/product/${bid.cactusId}`)} className="px-3 py-1.5 bg-forest-600 hover:bg-forest-700 text-white text-xs font-semibold rounded-lg transition-colors">Rebid</button>}{(bid.status==='winning'||!bid.isActive)&&<button onClick={()=>router.push(`/product/${bid.cactusId}`)} className="px-3 py-1.5 border border-gray-200 dark:border-gray-700 text-gray-500 text-xs font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">View</button>}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )
-      )}
-
       {/* MY ORDERS */}
-      {!loading && tab==='orders' && (
+      {!loading && (
         orders.length===0 ? (
-          <div className="text-center py-16"><p className="text-5xl mb-4 opacity-30">📦</p><p className="font-display text-xl text-gray-600 dark:text-gray-400 mb-2">No orders yet</p><button onClick={()=>router.push('/home')} className="px-5 py-2.5 bg-forest-600 text-white rounded-xl font-medium hover:bg-forest-700 transition-colors">Browse Collection</button></div>
+          <div className="text-center py-16"><p className="text-5xl mb-4 opacity-30">📦</p><p className="font-display text-xl text-gray-600 dark:text-gray-400 mb-2">No orders yet</p><button onClick={()=>router.push('/home')} className="px-5 py-2.5 bg-forest-600 text-white rounded-xl font-medium hover:bg-forest-700 transition-colors">Start shopping</button></div>
         ) : (
           <div className="flex flex-col gap-4">
             {orders.map(order=>(
-              <div key={order.id} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+              <div key={order.id} className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
                 <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800">
                   <div className="flex items-center gap-4">
                     <div><p className="text-xs text-gray-400 mb-0.5">Order</p><p className="font-semibold text-gray-900 dark:text-white font-mono">{order.orderNumber}</p></div>

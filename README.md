@@ -36,12 +36,18 @@ Like Amazon / Flipkart marketplaces, other shop owners can sell through Amar Gra
 5. **Payouts**: after delivery, *Payouts due* shows what each seller is owed (sale − commission) with their
    bank details. Pay from your bank / UPI, then record the UTR there; the seller sees it under *Earnings*.
 
+**Paid ads.** Sellers can advertise a live product from *Seller Dashboard → Advertise*: a monthly price of at
+least `AD_MIN_MONTHLY_RATE` (default ₹70) for 1–12 months, paid by UPI to `UPI_ID` with the transaction
+reference. In Admin → *Sellers* → *Ads* you check the payment and press *Payment received · Start*. Running ads
+appear in the home page slides and at the top of the product lists (default order); the highest monthly price is
+shown first, and ads end on their own after the paid months.
+
 `SELLER_COMMISSION_RATE` in `backend/.env` is the default commission (0.10 = 10 %). Suspending a seller hides
 all their products. Have the seller terms (`frontend/src/utils/seller.ts`) checked by a lawyer / CA, and ask your
 CA about GST TCS and income-tax TDS on marketplace sales before taking on sellers.
 
 Catalogue, cart, checkout with **Razorpay** online payments (UPI / Google Pay, cards,
-netbanking, wallets), live auctions, and an admin dashboard. Also:
+netbanking, wallets), sellers with paid ads, and an admin dashboard. Also:
 
 - **Sign in with Google**, or register with a Gmail address + strong password confirmed by a
   6-digit email code
@@ -261,9 +267,9 @@ Inside `frontend`: `npm run dev`, `npm run build`, `npm start` (all use `WEB_POR
 
 | Access | Endpoints |
 |--------|-----------|
-| Public | `GET /api/ping` · `GET /api/config` (currency, shipping, tax, UPI ID, public Razorpay key) · `POST /api/payments/razorpay/webhook` (signature-checked) · `GET /api/categories` · `GET /api/cactus` · `GET /api/cactus/:id` · `GET /api/auctions/active` · `GET /api/auction/:cactusId` · `GET /api/auction/history/:cactusId` · `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/logout` |
+| Public | `GET /api/ping` · `GET /api/config` (currency, shipping, tax, UPI ID, public Razorpay key) · `POST /api/payments/razorpay/webhook` (signature-checked) · `GET /api/categories` · `GET /api/cactus` · `GET /api/cactus/:id` · `GET /api/ads/slides` · `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/logout` |
 | Sign-in | `POST /api/auth/register` (emails a code) · `POST /api/auth/register/verify` · `POST /api/auth/register/resend` · `GET /api/auth/google/start` · `GET /api/auth/google/callback` · `POST /api/auth/google/exchange` (app) |
-| Logged in | `GET /api/auth/me` · `GET /api/auth/my-bids` · `GET /api/auth/my-orders` · `POST /api/auction/bid` · `/api/cart` (GET, POST, PUT, DELETE) · `POST /api/orders` · `GET /api/orders` · `GET /api/orders/:id` (own orders only) · `GET /api/orders/:id/tracking` (only the customer who ordered) · `POST /api/orders/:id/pay` · `POST /api/payments/razorpay/verify` · `POST /api/delivery/check` · `GET/POST/DELETE /api/cactus/:id/notify-me` · `GET /api/events` (live updates) |
+| Logged in | `GET /api/auth/me` · `GET /api/auth/my-orders` · `/api/cart` (GET, POST, PUT, DELETE) · `POST /api/orders` · `GET /api/orders` · `GET /api/orders/:id` (own orders only) · `GET /api/orders/:id/tracking` (only the customer who ordered) · `POST /api/orders/:id/pay` · `POST /api/payments/razorpay/verify` · `POST /api/delivery/check` · `GET/POST/DELETE /api/cactus/:id/notify-me` · `GET /api/events` (live updates) |
 | Delivery staff | `GET /api/delivery/orders` · `POST /api/delivery/orders/:id/delivered` |
 | Admin | `POST/PUT/DELETE /api/cactus` · `POST /api/admin/cactus/:id/stock` · `POST /api/admin/cactus/:id/notify-subscribers` · `GET /api/admin/stock-alerts` · `GET /api/admin/orders` · `PATCH /api/admin/orders/:id` · `GET/POST/DELETE /api/admin/delivery-people` · `GET /api/admin/stats` · `GET /api/admin/pending-payments` · `GET /api/admin/payment-audit/:orderId` · `POST /api/admin/verify-payment` · `GET /api/debug/images` |
 

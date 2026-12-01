@@ -83,27 +83,6 @@ export function NoResultsEmpty({ onClear }: { onClear?: () => void }) {
   );
 }
 
-export function NoAuctionsEmpty({ onBrowse }: { onBrowse: () => void }) {
-  return (
-    <EmptyState
-      icon="🔨"
-      title="No live auctions"
-      description="There are no active auctions right now. Check back soon or browse the full collection."
-      action={{ label: 'Browse Collection', onClick: onBrowse }}
-    />
-  );
-}
-
-export function NoBidsEmpty({ onBrowse }: { onBrowse: () => void }) {
-  return (
-    <EmptyState
-      icon="📋"
-      title="No bids yet"
-      description="You haven't placed any bids. Find something you like and jump in!"
-      action={{ label: 'Browse Auctions', onClick: onBrowse }}
-    />
-  );
-}
 
 export function NetworkErrorEmpty({ onRetry }: { onRetry: () => void }) {
   return (

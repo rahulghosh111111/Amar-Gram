@@ -38,7 +38,7 @@ const EMPTY = {
 };
 type Form = typeof EMPTY;
 
-const input = 'w-full px-3 py-2.5 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500';
+const input = 'w-full px-3 py-2.5 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-cream dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500';
 
 function Field({ label, hint, children, wide }: { label: string; hint?: string; children: React.ReactNode; wide?: boolean }) {
   return (
@@ -102,7 +102,7 @@ export function SellPage() {
   return (
     <div className="max-w-5xl mx-auto">
       {/* ── Intro ── */}
-      <section className="rounded-3xl bg-white dark:bg-gray-900 border border-forest-100 dark:border-gray-800 shadow-sm p-6 sm:p-10 mb-6">
+      <section className="rounded-3xl bg-cream dark:bg-gray-900 border border-forest-100 dark:border-gray-800 shadow-sm p-6 sm:p-10 mb-6">
         <span className="inline-flex text-xs font-semibold text-forest-700 dark:text-forest-200 bg-forest-50 dark:bg-forest-900/60 border border-forest-100 dark:border-forest-800 px-3 py-1.5 rounded-full">
           🏪 Sell on Amar Gram · <span lang="bn" className="ml-1">আমার গ্রামে বিক্রি করুন</span>
         </span>
@@ -127,7 +127,7 @@ export function SellPage() {
 
       {/* ── Status of my application ── */}
       {!loading && seller && !editing && (
-        <section className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-6 mb-6">
+        <section className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-cream dark:bg-gray-900 p-6 mb-6">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-xl font-bold text-gray-900 dark:text-white">{seller.shopName}</h2>
             <span className={cn('text-xs font-bold px-2.5 py-1 rounded-full', SELLER_STATUS[seller.status].cls)}>{SELLER_STATUS[seller.status].label}</span>
@@ -154,7 +154,7 @@ export function SellPage() {
         <div className="grid lg:grid-cols-3 gap-6">
           {/* ── What you need ── */}
           <aside className="lg:order-2 flex flex-col gap-4">
-            <div className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-5">
+            <div className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-cream dark:bg-gray-900 p-5">
               <h3 className="font-bold text-gray-900 dark:text-white mb-3">Keep these ready</h3>
               <ul className="flex flex-col gap-2.5 text-sm">
                 {NEEDED.map(([t, d]) => (
@@ -168,7 +168,7 @@ export function SellPage() {
           </aside>
 
           {/* ── Application form ── */}
-          <form onSubmit={submit} className="lg:col-span-2 lg:order-1 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-6 flex flex-col gap-6">
+          <form onSubmit={submit} className="lg:col-span-2 lg:order-1 rounded-2xl border border-gray-200 dark:border-gray-700 bg-cream dark:bg-gray-900 p-6 flex flex-col gap-6">
             {!isLoggedIn && (
               <div className="rounded-xl bg-amber-50 dark:bg-amber-950 border border-amber-100 dark:border-amber-900 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
                 🔒 <button type="button" onClick={() => openModal('Log in or create an account to apply as a seller.', 'login')} className="underline font-semibold">Log in or create an account</button> first. Your seller account is linked to it.

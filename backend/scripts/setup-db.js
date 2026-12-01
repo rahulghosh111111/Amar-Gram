@@ -29,6 +29,7 @@ const MIGRATIONS = [
   'delivery-features-migration.sql',
   'amargram-catalog-migration.sql',
   'sellers-migration.sql',
+  'ads-migration.sql',
 ];
 
 const DB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'database');
