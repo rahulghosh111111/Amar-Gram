@@ -99,7 +99,7 @@ export function NoBidsEmpty({ onBrowse }: { onBrowse: () => void }) {
     <EmptyState
       icon="📋"
       title="No bids yet"
-      description="You haven't placed any bids. Find a plant you love and jump in!"
+      description="You haven't placed any bids. Find something you like and jump in!"
       action={{ label: 'Browse Auctions', onClick: onBrowse }}
     />
   );

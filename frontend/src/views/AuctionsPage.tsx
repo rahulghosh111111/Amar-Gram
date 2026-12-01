@@ -287,7 +287,7 @@ export function AuctionsPage() {
             Live Auctions
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Real-time bidding on rare plants and specimen saplings. All bids are binding.
+            Real-time bidding on special items and festival hampers. All bids are binding.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0 mt-1">
@@ -423,7 +423,7 @@ export function AuctionsPage() {
                   🔒 Log in to place bids
                 </p>
                 <p className="text-xs text-forest-600 dark:text-forest-400">
-                  Create a free account to bid on any plant. Your bid history is saved to your profile.
+                  Create a free account to bid on any item. Your bid history is saved to your profile.
                 </p>
               </div>
               <button

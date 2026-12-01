@@ -21,6 +21,8 @@ import { useAuth }  from '../context/AuthContext';
 import { cn }       from '../utils/cn';
 import { formatPrice } from '@/utils/money';
 import { jsonFetch } from '../utils/http';
+import { cactusService } from '../services/cactusService';
+import { expiryState, formatDate, LOW_STOCK, EXPIRY_SOON_DAYS } from '../utils/grocery';
 import { OrdersPanel, DeliveryStaffPanel, type DeliveryPerson } from '../components/admin/FulfilmentPanels';
 
 // ── Types ─────────────────────────────────────────────────────
@@ -30,11 +32,22 @@ interface CactusForm {
   name: string; description: string; categoryId: string;
   basePrice: string; forAuction: boolean; startPrice: string;
   bidIncrement: string; auctionHours: string; videoUrl: string;
+  // grocery fields (inventory sheet)
+  nameBn: string; packSize: string; stockQty: string; mfdDate: string; expiryDate: string; sku: string;
 }
 const EMPTY_FORM: CactusForm = {
   name:'', description:'', categoryId:'', basePrice:'',
   forAuction:false, startPrice:'', bidIncrement:'50', auctionHours:'48', videoUrl:'',
+  nameBn:'', packSize:'', stockQty:'', mfdDate:'', expiryDate:'', sku:'',
 };
+
+/** Inventory filters for the admin table */
+type InvFilter = 'all' | 'low' | 'out' | 'expiring' | 'expired';
+const INV_FILTERS: { value: InvFilter; label: string }[] = [
+  { value: 'all', label: 'All' }, { value: 'low', label: `Low stock (≤${LOW_STOCK})` }, { value: 'out', label: 'Out of stock' },
+  { value: 'expiring', label: `Expiring in ${EXPIRY_SOON_DAYS} days` }, { value: 'expired', label: 'Expired' },
+];
+const INV_PAGE = 50;
 
 const inputCls = (err?: string) => cn(
   'w-full px-3 py-2.5 text-sm border rounded-lg bg-white dark:bg-gray-900',
@@ -126,6 +139,8 @@ export function AdminPage() {
   const [invLoading, setInvLoading] = useState(true);
   const [invError,   setInvError]   = useState('');
   const [search,     setSearch]     = useState('');
+  const [invFilter,  setInvFilter]  = useState<InvFilter>('all');
+  const [invShown,   setInvShown]   = useState(INV_PAGE);
   const [deleteId,   setDeleteId]   = useState<number | null>(null);
 
   // ── Modal ─────────────────────────────────────────────────
@@ -159,11 +174,14 @@ export function AdminPage() {
   const loadInventory = useCallback(async () => {
     setInvLoading(true); setInvError('');
     try {
-      const [paged, cats] = await Promise.all([
-        fetch('/api/cactus?limit=100').then(r=>r.json()),
-        categoryService.getAll(),
-      ]);
-      setCacti(paged.items ?? []); setCategories(cats);
+      // The API sends at most 100 products per page: load every page
+      const pageOf = (p: number) => fetch(`/api/cactus?limit=100&page=${p}&sort=category`).then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json() as Promise<{ items: CactusListItem[]; totalPages: number }>;
+      });
+      const [first, cats] = await Promise.all([pageOf(1), categoryService.getAll()]);
+      const rest = await Promise.all(Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, i) => pageOf(i + 2)));
+      setCacti([first, ...rest].flatMap(p => p.items ?? [])); setCategories(cats);
     } catch (err) { setInvError(err instanceof Error ? err.message : 'Failed'); }
     finally { setInvLoading(false); }
   }, []);
@@ -224,10 +242,25 @@ export function AdminPage() {
     loadStats(); loadInventory(); loadPendingPayments(); loadAlerts(); loadPeople();
   }, [isAdmin]);
 
-  const filtered = cacti.filter(c =>
-    c.name.toLowerCase().includes(search.toLowerCase()) ||
-    c.categoryName.toLowerCase().includes(search.toLowerCase()),
-  );
+  const q = search.trim().toLowerCase();
+  const filtered = cacti.filter(c => {
+    if (q && !(c.name.toLowerCase().includes(q) || c.categoryName.toLowerCase().includes(q) ||
+               (c.nameBn ?? '').includes(search.trim()) || (c.sku ?? '').toLowerCase().includes(q))) return false;
+    const exp = expiryState(c.expiryDate);
+    switch (invFilter) {
+      case 'low':      return c.stockQty != null && c.stockQty > 0 && c.stockQty <= LOW_STOCK;
+      case 'out':      return c.inStock === false || c.stockQty === 0;
+      case 'expiring': return exp === 'soon';
+      case 'expired':  return exp === 'expired';
+      default:         return true;
+    }
+  });
+  const invCount = (f: InvFilter) => f === 'all' ? cacti.length : cacti.filter(c => {
+    const exp = expiryState(c.expiryDate);
+    return f === 'low' ? c.stockQty != null && c.stockQty > 0 && c.stockQty <= LOW_STOCK
+      : f === 'out' ? c.inStock === false || c.stockQty === 0
+      : f === 'expiring' ? exp === 'soon' : exp === 'expired';
+  }).length;
 
   // ── Chart data ────────────────────────────────────────────
   const chartData  = stats?.weeklyChart ?? ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>({day:d,revenue:0,bidCount:0}));
@@ -245,8 +278,11 @@ export function AdminPage() {
   const openAdd = () => { setEditTarget(null); setForm(EMPTY_FORM); setFormErrors({}); setImageFiles([]); setModalMode('add'); };
   const openEdit = (c: CactusListItem) => {
     setEditTarget(c);
-    setForm({ ...EMPTY_FORM, name:c.name, description:c.description??'', categoryId:String(categories.find(cat=>cat.name===c.categoryName)?.id??''), basePrice:String(c.basePrice), forAuction:c.hasAuction });
+    setForm({ ...EMPTY_FORM, name:c.name, description:c.description??'', categoryId:String(c.categoryId ?? categories.find(cat=>cat.name===c.categoryName)?.id ?? ''), basePrice:String(c.basePrice), forAuction:c.hasAuction,
+      nameBn:c.nameBn??'', packSize:c.packSize??'', stockQty:c.stockQty==null?'':String(c.stockQty), mfdDate:'', expiryDate:c.expiryDate??'', sku:c.sku??'' });
     setFormErrors({}); setImageFiles([]); setModalMode('edit');
+    // The list has no MFD: read it from the product
+    cactusService.getById(c.id).then(d => setForm(f => ({ ...f, mfdDate: d.mfdDate ?? '' }))).catch(() => {});
   };
   const closeModal = () => { setModalMode(null); setEditTarget(null); setImageFiles([]); };
 
@@ -256,6 +292,8 @@ export function AdminPage() {
     if (!form.categoryId) errs.categoryId = 'Select a category.';
     if (isNaN(parseFloat(form.basePrice)) || parseFloat(form.basePrice) < 0) errs.basePrice = 'Enter a valid price ≥ 0.';
     if (form.forAuction && isNaN(parseFloat(form.startPrice))) errs.startPrice = 'Starting price required.';
+    if (form.stockQty.trim() && !/^\d+$/.test(form.stockQty.trim())) errs.stockQty = 'Enter a whole number (0 or more), or leave empty.';
+    if (form.mfdDate && form.expiryDate && form.expiryDate < form.mfdDate) errs.expiryDate = 'Expiry date is before the MFD.';
     setFormErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -268,6 +306,9 @@ export function AdminPage() {
       fd.append('name', form.name.trim()); fd.append('description', form.description.trim());
       fd.append('categoryId', form.categoryId); fd.append('basePrice', form.basePrice);
       fd.append('forAuction', String(form.forAuction));
+      fd.append('nameBn', form.nameBn.trim()); fd.append('packSize', form.packSize.trim());
+      fd.append('stockQty', form.stockQty.trim()); fd.append('sku', form.sku.trim());
+      fd.append('mfdDate', form.mfdDate); fd.append('expiryDate', form.expiryDate);
       if (form.forAuction) {
         fd.append('startPrice', form.startPrice || form.basePrice);
         fd.append('bidIncrement', form.bidIncrement || '50');
@@ -278,7 +319,8 @@ export function AdminPage() {
       const url = modalMode==='add' ? '/api/cactus' : `/api/cactus/${editTarget?.id}`;
       const res = await fetch(url, { method: modalMode==='add'?'POST':'PUT', body:fd, credentials:'include' });
       if (!res.ok) throw new Error((await res.json().catch(()=>({}))).error ?? `HTTP ${res.status}`);
-      showToast(modalMode==='add' ? '🪴 Product added!' : 'Product updated!');
+      const saved = await res.json().catch(() => ({}));
+      showToast(modalMode==='add' ? '🧺 Product added!' : saved.notified ? `Product updated. Emailed ${saved.notified} waiting customer(s) 🔔` : 'Product updated!');
       closeModal(); await Promise.all([loadInventory(), loadStats()]);
     } catch (err) { showToast(err instanceof Error ? err.message : 'Save failed', 'error'); }
     finally { setSaving(false); }
@@ -289,9 +331,10 @@ export function AdminPage() {
     setDeleteId(id);
     try {
       const res = await fetch(`/api/cactus/${id}`, { method:'DELETE', credentials:'include' });
-      if (!res.ok) throw new Error('Delete failed');
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? 'Delete failed');
       setCacti(prev => prev.filter(c => c.id !== id));
-      showToast(`"${name}" deleted.`); loadStats();
+      showToast(body.archived ? `"${name}" is in past orders, so it was hidden from the shop.` : `"${name}" deleted.`); loadStats();
     } catch (err) { showToast(err instanceof Error ? err.message : 'Delete failed', 'error'); }
     finally { setDeleteId(null); }
   };
@@ -389,7 +432,7 @@ export function AdminPage() {
           <div className="bg-forest-600 rounded-xl p-5 flex flex-col justify-between min-h-[140px]">
             <div className="flex items-start justify-between">
               <p className="text-xs font-bold text-forest-100 uppercase tracking-widest">Total Products</p>
-              <span className="text-2xl opacity-80">🪴</span>
+              <span className="text-2xl opacity-80">🧺</span>
             </div>
             {statsLoading ? <div className="h-10 w-16 bg-forest-500 rounded animate-pulse mt-2" />
               : <p className="font-display text-5xl text-white mt-1">{stats?.totalSpecies ?? 0}</p>}
@@ -481,9 +524,19 @@ export function AdminPage() {
               </span>
             )}
           </div>
-          <input type="text" value={search} onChange={e=>setSearch(e.target.value)}
-            placeholder="Search name or category…"
-            className="w-52 px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500"/>
+          <input type="text" value={search} onChange={e=>{ setSearch(e.target.value); setInvShown(INV_PAGE); }}
+            placeholder="Search name, বাংলা, SKU…"
+            className="w-56 px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500"/>
+        </div>
+        <div className="flex gap-2 flex-wrap px-5 py-3 border-b border-gray-100 dark:border-gray-800">
+          {INV_FILTERS.map(f => (
+            <button key={f.value} onClick={() => { setInvFilter(f.value); setInvShown(INV_PAGE); }}
+              className={cn('px-3 py-1 rounded-full text-xs font-semibold border transition-colors',
+                invFilter === f.value ? 'bg-forest-600 border-forest-600 text-white'
+                  : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:border-forest-400')}>
+              {f.label} <span className="opacity-70">({invCount(f.value)})</span>
+            </button>
+          ))}
         </div>
         {invError && <div className="px-5 py-3 bg-red-50 dark:bg-red-950 border-b border-red-100 text-sm text-red-600 dark:text-red-400 flex items-center justify-between">⚠️ {invError}<button onClick={loadInventory} className="underline text-xs">Retry</button></div>}
         {invLoading ? (
@@ -496,41 +549,46 @@ export function AdminPage() {
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="py-16 text-center"><p className="text-4xl mb-3 opacity-30">🪴</p><p className="text-gray-400 text-sm">{search?`No products match "${search}"`:'No products yet — add one!'}</p></div>
+          <div className="py-16 text-center"><p className="text-4xl mb-3 opacity-30">🧺</p><p className="text-gray-400 text-sm">{search?`No products match "${search}"`:'No products yet — add one!'}</p></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 dark:bg-gray-800/60">
                 <tr>
-                  {['Name','Category','Price','Rating','Auction','Stock','Actions'].map(h=>(
-                    <th key={h} className={cn('px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider',h==='Price'||h==='Rating'?'text-right':h==='Auction'?'text-center':'text-left')}>{h}</th>
+                  {['Name','Category','Price','Qty','Expiry','Auction','Stock','Actions'].map(h=>(
+                    <th key={h} className={cn('px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider',h==='Price'||h==='Qty'?'text-right':h==='Auction'?'text-center':'text-left')}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                {filtered.map(c=>(
+                {filtered.slice(0, invShown).map(c=>(
                   <tr key={c.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-lg flex-shrink-0 overflow-hidden bg-forest-50 dark:bg-forest-950 flex items-center justify-center">
-                          {c.thumbnailUrl?<img src={c.thumbnailUrl} alt="" className="w-full h-full object-cover"/>:<span>{categoryEmoji(c.categoryName)}</span>}
+                          {c.thumbnailUrl?<img src={c.thumbnailUrl} alt="" className="w-full h-full object-cover"/>:<span>{categoryEmoji(c.categoryName, c.name)}</span>}
                         </div>
                         <div>
-                          <p className="font-medium text-gray-900 dark:text-white">{c.name}</p>
-                          <p className="text-[11px] text-gray-400 line-clamp-1 max-w-[160px]">{c.description}</p>
+                          <p className="font-medium text-gray-900 dark:text-white">{c.name}{c.packSize && <span className="ml-1.5 text-[11px] font-normal text-gray-400">{c.packSize}</span>}</p>
+                          <p className="text-[11px] text-gray-400 line-clamp-1 max-w-[200px]">
+                            {c.nameBn && <span lang="bn">{c.nameBn}</span>}{c.nameBn && c.sku && ' · '}{c.sku}
+                          </p>
                         </div>
                       </div>
                     </td>
                     <td className="px-4 py-3"><Badge variant="success">{c.categoryName}</Badge></td>
                     <td className="px-4 py-3 text-right font-semibold text-gray-900 dark:text-white">{formatPrice(Number(c.basePrice))}</td>
-                    <td className="px-4 py-3 text-right">
-                      {(c as any).ratingCount > 0 ? (
-                        <div className="flex items-center justify-end gap-1">
-                          <span className="text-amber-400 text-xs">★</span>
-                          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{Number((c as any).rating).toFixed(1)}</span>
-                          <span className="text-[11px] text-gray-400">({(c as any).ratingCount})</span>
-                        </div>
-                      ) : <span className="text-xs text-gray-300 dark:text-gray-600">—</span>}
+                    <td className={cn('px-4 py-3 text-right font-semibold tabular-nums',
+                      c.stockQty === 0 ? 'text-red-600' : c.stockQty != null && c.stockQty <= LOW_STOCK ? 'text-amber-600' : 'text-gray-700 dark:text-gray-300')}>
+                      {c.stockQty ?? <span className="text-xs text-gray-300 dark:text-gray-600">—</span>}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {c.expiryDate ? (() => {
+                        const exp = expiryState(c.expiryDate);
+                        return <span className={cn('text-xs', exp === 'expired' ? 'font-bold text-red-600' : exp === 'soon' ? 'font-bold text-amber-600' : 'text-gray-500 dark:text-gray-400')}>
+                          {formatDate(c.expiryDate)}{exp === 'expired' ? ' · expired' : ''}
+                        </span>;
+                      })() : <span className="text-xs text-gray-300 dark:text-gray-600">—</span>}
                     </td>
                     <td className="px-4 py-3 text-center">
                       {c.hasAuction?<Badge variant="danger" pulse>Live</Badge>:<Badge variant="outline">Buy Now</Badge>}
@@ -576,6 +634,13 @@ export function AdminPage() {
                 ))}
               </tbody>
             </table>
+            {filtered.length > invShown && (
+              <div className="px-5 py-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-center gap-3 text-sm">
+                <span className="text-gray-400">Showing {invShown} of {filtered.length}</span>
+                <button onClick={() => setInvShown(n => n + INV_PAGE * 2)} className="px-4 py-1.5 rounded-lg border border-forest-300 text-forest-700 dark:text-forest-300 font-semibold hover:bg-forest-50 dark:hover:bg-forest-950">Show more</button>
+                <button onClick={() => setInvShown(filtered.length)} className="text-xs text-gray-400 underline">Show all</button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -648,7 +713,7 @@ export function AdminPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <span className="font-mono text-sm font-semibold text-gray-900 dark:text-white">
-                      PN-{String(order.id).padStart(6,'0')}
+                      AG-{String(order.id).padStart(6,'0')}
                     </span>
                     <PayStatusBadge status={order.paymentStatus}/>
                   </div>
@@ -802,7 +867,7 @@ export function AdminPage() {
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 dark:border-gray-800 flex-shrink-0">
               <div>
                 <h2 className="font-display text-xl text-gray-900 dark:text-white">
-                  {modalMode==='add' ? '🪴 Add New Product' : `Edit "${editTarget?.name}"`}
+                  {modalMode==='add' ? '🧺 Add New Product' : `Edit "${editTarget?.name}"`}
                 </h2>
                 <p className="text-xs text-gray-400 mt-0.5">
                   {modalMode==='add' ? 'Fill in the details to list a new product.' : 'Update the product information below.'}
@@ -814,9 +879,36 @@ export function AdminPage() {
 
             <div className="overflow-y-auto flex-1 px-6 py-5 flex flex-col gap-5">
               <Field label="Name" required error={formErrors.name}>
-                <input type="text" placeholder="e.g. Grafted Alphonso Mango Sapling" value={form.name}
+                <input type="text" placeholder="e.g. Gobindobhog Rice" value={form.name}
                   onChange={e=>setForm({...form,name:e.target.value})} className={inputCls(formErrors.name)}/>
               </Field>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Name in Bengali (বাংলা নাম)">
+                  <input type="text" lang="bn" placeholder="গোবিন্দভোগ চাল" value={form.nameBn}
+                    onChange={e=>setForm({...form,nameBn:e.target.value})} className={inputCls()}/>
+                </Field>
+                <Field label="Pack size">
+                  <input type="text" placeholder="1 kg, 500 ml, 1 pc" value={form.packSize}
+                    onChange={e=>setForm({...form,packSize:e.target.value})} className={inputCls()}/>
+                </Field>
+                <Field label="Stock quantity" error={formErrors.stockQty} hint="0 = out of stock. Empty = not counted.">
+                  <input type="number" min="0" step="1" placeholder="45" value={form.stockQty}
+                    onChange={e=>setForm({...form,stockQty:e.target.value})} className={inputCls(formErrors.stockQty)}/>
+                </Field>
+                <Field label="SKU / product code">
+                  <input type="text" placeholder="MART-01020" value={form.sku}
+                    onChange={e=>setForm({...form,sku:e.target.value.toUpperCase()})} className={inputCls()}/>
+                </Field>
+                <Field label="MFD (manufactured)">
+                  <input type="date" value={form.mfdDate}
+                    onChange={e=>setForm({...form,mfdDate:e.target.value})} className={inputCls()}/>
+                </Field>
+                <Field label="Expiry date" error={formErrors.expiryDate}>
+                  <input type="date" value={form.expiryDate}
+                    onChange={e=>setForm({...form,expiryDate:e.target.value})} className={inputCls(formErrors.expiryDate)}/>
+                </Field>
+              </div>
 
               <div>
                 <ImagePreviewGrid files={imageFiles} onRemove={i=>setImageFiles(prev=>prev.filter((_,idx)=>idx!==i))}/>
@@ -838,13 +930,13 @@ export function AdminPage() {
                 </select>
               </Field>
 
-              <Field label="Description" hint="Describe the plant or product: size, variety, care needs, material, etc.">
-                <textarea rows={3} placeholder="Healthy grafted sapling, 2–3 ft tall. Starts fruiting in 2–3 years…"
+              <Field label="Description" hint="Optional: variety, origin, ingredients, how to use or store it.">
+                <textarea rows={3} placeholder="Fragrant short-grain rice from Bardhaman, ideal for payesh and pulao…"
                   value={form.description} onChange={e=>setForm({...form,description:e.target.value})}
                   className={inputCls()+' resize-none'}/>
               </Field>
 
-              <Field label="Base Price (₹)" required error={formErrors.basePrice}>
+              <Field label="Price (₹)" required error={formErrors.basePrice}>
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">₹</span>
                   <input type="number" min="0" step="1" placeholder="499" value={form.basePrice}
@@ -916,7 +1008,7 @@ export function AdminPage() {
                   className="px-5 py-2 bg-forest-600 hover:bg-forest-700 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors flex items-center gap-2">
                   {saving
                     ? <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"/>Saving…</>
-                    : modalMode==='add' ? '🪴 Add Product' : 'Save Changes'
+                    : modalMode==='add' ? '🧺 Add Product' : 'Save Changes'
                   }
                 </button>
               </div>

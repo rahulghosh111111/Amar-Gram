@@ -87,7 +87,7 @@ function start(label, color, dir) {
 process.on('SIGINT',  () => stopAll(0));
 process.on('SIGTERM', () => stopAll(0));
 
-console.log(`🌸 Starting Pushpayan… backend on port ${apiPort}, website on http://localhost:${webPort}`);
+console.log(`🧺 Starting Amar Gram… backend on port ${apiPort}, website on http://localhost:${webPort}`);
 console.log('   Open the website when [web] says Ready. Ctrl+C stops it. (Ports are set in backend/.env.)\n');
 start('api', 32, 'backend');
 start('web', 36, 'frontend');

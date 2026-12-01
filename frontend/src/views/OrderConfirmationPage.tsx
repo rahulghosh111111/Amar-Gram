@@ -104,7 +104,7 @@ export function OrderConfirmationPage() {
     setPaying(true);
     try {
       const outcome = await payExistingOrder(orderId);
-      if (outcome === 'paid') showToast('Payment successful! Thank you 🌸');
+      if (outcome === 'paid') showToast('Payment successful! Thank you 🧺');
       await loadOrder();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Payment failed', 'error');
@@ -126,7 +126,7 @@ export function OrderConfirmationPage() {
   if (!order) {
     return (
       <div className="max-w-2xl mx-auto text-center py-20">
-        <p className="text-5xl mb-4">🪴</p>
+        <p className="text-5xl mb-4">🧺</p>
         <p className="font-display text-2xl text-gray-700 dark:text-gray-300 mb-2">No order found</p>
         <p className="text-gray-400 mb-6 text-sm">It looks like you arrived here directly.</p>
         <button onClick={() => router.push('/home')} className="px-6 py-3 bg-forest-600 text-white rounded-xl font-medium hover:bg-forest-700 transition-colors">
@@ -150,7 +150,7 @@ export function OrderConfirmationPage() {
         {/* Hero */}
         <div className="text-center mb-8">
           <div className="w-20 h-20 bg-forest-100 dark:bg-forest-900 rounded-full flex items-center justify-center text-4xl mx-auto mb-4 shadow-inner">
-            {awaitingPayment ? '💳' : '🌸'}
+            {awaitingPayment ? '💳' : '🧺'}
           </div>
           <h1 className="font-display text-4xl text-forest-600 dark:text-white mb-2">
             {awaitingPayment ? 'Complete Your Payment' : isPaid ? 'Order Confirmed!' : 'Order Received'}
@@ -161,7 +161,7 @@ export function OrderConfirmationPage() {
                 hasn&apos;t been paid yet. It ships once payment is complete.</>
             ) : (
               <>Thank you, <strong className="text-gray-700 dark:text-gray-200">{order.address.firstName}</strong>!
-                Your plants and supplies are being carefully packed and will be on their way soon.</>
+                Your groceries are being checked and packed and will be on their way soon.</>
             )}
           </p>
         </div>
@@ -207,7 +207,7 @@ export function OrderConfirmationPage() {
               { icon: '📧', title: 'Order updates',        desc: `We'll contact you at ${order.address.email} about this order.` },
               { icon: '📦', title: 'Packing & dispatch',   desc: 'Your order is being prepared with care — typically 1–2 business days.' },
               { icon: '🚚', title: 'Estimated delivery',   desc: `Expected by ${estimatedDelivery}` },
-              { icon: '🌸', title: 'Unbox & enjoy!',       desc: 'Follow the care guide included in your box for the best results.' },
+              { icon: '🧺', title: 'Unpack & enjoy!',      desc: 'Put chilled and frozen items away first. Storage tips are on your order page.' },
             ].map(({ icon, title, desc }, i, arr) => (
               <div key={title} className="flex gap-4">
                 <div className="flex flex-col items-center">
@@ -234,7 +234,7 @@ export function OrderConfirmationPage() {
                 <div className="w-10 h-10 rounded-lg bg-forest-50 dark:bg-forest-950 flex items-center justify-center flex-shrink-0 overflow-hidden">
                   {item.thumbnailUrl
                     ? <img src={item.thumbnailUrl} alt={item.name} className="w-full h-full object-cover rounded-lg" />
-                    : <span className="text-lg">🪴</span>
+                    : <span className="text-lg">🛒</span>
                   }
                 </div>
                 <div className="flex-1 min-w-0">
@@ -301,8 +301,8 @@ export function OrderConfirmationPage() {
         {/* Support note */}
         <p className="text-center text-xs text-gray-400 dark:text-gray-500 mt-8">
           Questions about your order? Email{' '}
-          <a href="mailto:support@pushpayan.com" className="text-forest-600 dark:text-forest-400 hover:underline">
-            support@pushpayan.com
+          <a href="mailto:support@amargram.com" className="text-forest-600 dark:text-forest-400 hover:underline">
+            support@amargram.com
           </a>{' '}
           with your order number.
         </p>

@@ -11,6 +11,7 @@
 // delivery person.
 
 import { checkDelivery, deliverySettings } from './geo.js';
+import { returnStock } from './stock.js';
 import { addLiveClient, publishOrderChange } from './live.js';
 import { notifyAdminsNewOrder, notifyAdminsOrderCancelled, notifyDeliveryAssigned } from './notify.js';
 
@@ -23,7 +24,7 @@ const SHOP_TZ  = /^[A-Za-z_]+(\/[A-Za-z_+-]+)*$/.test(env('SHOP_TIMEZONE')) ? en
 // orders.status → how far along the timeline the order is
 const RANK = { pending: 0, payment_failed: 0, confirmed: 1, quality_check: 2, packed: 3, out_for_delivery: 4, ready_for_pickup: 4, delivered: 5 };
 export const ADMIN_STATUSES = ['confirmed', 'quality_check', 'packed', 'out_for_delivery', 'ready_for_pickup', 'delivered'];
-// The customer may cancel until the order leaves the nursery (Out for Delivery / Ready for Pickup).
+// The customer may cancel until the order leaves the shop (Out for Delivery / Ready for Pickup).
 // All products are non-refundable, so cancelling a paid order does not refund it.
 export const CANCELLABLE = ['pending', 'confirmed', 'quality_check', 'packed'];
 export const cancellableSql = `o.status IN (${CANCELLABLE.map(s => `'${s}'`).join(',')}) AND o.payment_status <> 'rejected'`;
@@ -37,7 +38,7 @@ export function whatsappNumber() {
 export function whatsappUrl(orderNumber) {
   const n = whatsappNumber();
   if (!n) return null;
-  const text = `Hello Pushpayan Nursery 🌸, I need help with my order. Order ID: ${orderNumber}`;
+  const text = `Hello Amar Gram 🧺, I need help with my order. Order ID: ${orderNumber}`;
   return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
 }
 
@@ -48,13 +49,13 @@ function buildStages(status, history) {
   const pickup = status === 'ready_for_pickup' || (rank > 4 && last4 === 'ready_for_pickup');
   const list = [
     { key: 'confirmed',     rank: 1, label: 'Order Confirmed',       hint: 'We have your order and your payment.' },
-    { key: 'quality_check', rank: 2, label: 'Nursery Quality Check', hint: 'Our gardeners check the health of every plant.' },
-    { key: 'packed',        rank: 3, label: 'Safely Packed',         hint: 'Packed carefully so your plants travel safely.' },
+    { key: 'quality_check', rank: 2, label: 'Quality & Date Check',  hint: 'We check every item and its expiry date.' },
+    { key: 'packed',        rank: 3, label: 'Safely Packed',         hint: 'Packed carefully so your groceries arrive fresh.' },
     pickup
-      ? { key: 'ready_for_pickup', rank: 4, label: 'Ready for Pickup', hint: 'Your order is ready to collect at the nursery.' }
+      ? { key: 'ready_for_pickup', rank: 4, label: 'Ready for Pickup', hint: 'Your order is ready to collect at the shop.' }
       : { key: 'out_for_delivery', rank: 4, label: rank >= 4 ? 'Out for Delivery' : 'Out for Delivery (or Ready for Pickup)', hint: 'On the way to you.' },
-    { key: 'delivered',     rank: 5, label: 'Delivered',             hint: 'Delivered. Enjoy your new plants!' },
-    { key: 'care_tips',     rank: 6, label: 'Plant Care Tips',       hint: 'How to keep your new plants happy.' },
+    { key: 'delivered',     rank: 5, label: 'Delivered',             hint: 'Delivered. Enjoy your groceries!' },
+    { key: 'care_tips',     rank: 6, label: 'Storage Tips',          hint: 'How to store your groceries so they stay fresh.' },
   ];
   const reached = s => (s.key === 'care_tips' ? rank >= 5 : rank >= s.rank);
   const current = [...list].reverse().find(reached)?.key ?? null;
@@ -215,13 +216,14 @@ export function registerFulfilmentRoutes(app, { pool, authenticate, adminOnly, g
       if (o.status === 'cancelled') throw httpError(409, 'This order is already cancelled.');
       if (!CANCELLABLE.includes(o.status) || o.payment_status === 'rejected')
         throw httpError(409, o.status === 'delivered' ? 'This order has already been delivered.'
-          : 'This order has already left the nursery, so it can no longer be cancelled. Please contact us on WhatsApp.');
+          : 'This order has already left the shop, so it can no longer be cancelled. Please contact us on WhatsApp.');
       // An unpaid Razorpay order can no longer be paid; any payment already made stays with the shop (non-refundable)
       const { rows: [updated] } = await client.query(
         `UPDATE orders SET status='cancelled', updated_at=NOW(),
                 payment_status = CASE WHEN payment_status='awaiting_payment' THEN 'cancelled' ELSE payment_status END
          WHERE id=$1 RETURNING *`, [id]);
       await recordStage(client, id, 'cancelled', 'customer');
+      await returnStock(client, id);
       await client.query('COMMIT');
       order = updated;
     } catch (err) {
@@ -284,7 +286,7 @@ export function registerFulfilmentRoutes(app, { pool, authenticate, adminOnly, g
       const params = [];
       let where = VIEWS[view];
       if (search) {
-        const digits = search.replace(/^PN-?/i, '').replace(/^0+/, '');
+        const digits = search.replace(/^(AG|PN)-?/i, '').replace(/^0+/, '');
         params.push(`%${search}%`);
         const like = `$${params.length}`;
         let idMatch = '';
@@ -488,7 +490,7 @@ export function registerFulfilmentRoutes(app, { pool, authenticate, adminOnly, g
       if (!o || o.delivery_person_id !== req.deliveryPerson.id) throw httpError(404, 'This order is not assigned to you');
       if (o.status === 'delivered') throw httpError(409, 'Already marked as delivered');
       if (o.status === 'cancelled') throw httpError(409, 'The customer cancelled this order. Do not deliver it.');
-      if (o.payment_status !== 'paid') throw httpError(409, 'This order is not paid yet. Please call the nursery.');
+      if (o.payment_status !== 'paid') throw httpError(409, 'This order is not paid yet. Please call the shop.');
       await client.query(`UPDATE orders SET status='delivered', delivered_at=NOW(), updated_at=NOW() WHERE id=$1`, [id]);
       await recordStage(client, id, 'delivered', 'delivery');
       await client.query('COMMIT');

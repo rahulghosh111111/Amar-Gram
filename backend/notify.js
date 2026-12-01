@@ -37,7 +37,7 @@ function getTransporter() {
 export async function sendEmail(to, subject, text, html) {
   if (!notificationStatus().email || !to || (Array.isArray(to) && !to.length)) return false;
   await getTransporter().sendMail({
-    from: env('EMAIL_FROM') || `Pushpayan Nursery <${env('SMTP_USER')}>`,
+    from: env('EMAIL_FROM') || `Amar Gram <${env('SMTP_USER')}>`,
     to, subject, text, ...(html ? { html } : {}),
   });
   console.log(`📧 Email sent to ${Array.isArray(to) ? `${to.length} people` : to}: ${subject}`);
@@ -67,18 +67,18 @@ async function sendSms(to, body) {
  * @param {string} note   rejection reason (optional for approvals)
  */
 export async function notifyPaymentDecision(order, action, note) {
-  const orderNumber = `PN-${String(order.id).padStart(6, '0')}`;
+  const orderNumber = `AG-${String(order.id).padStart(6, '0')}`;
   const amount      = `₹${Number(order.total).toFixed(2)}`;
   const approved    = action === 'approved';
 
   const subject = approved
-    ? `Payment confirmed for Pushpayan Nursery order ${orderNumber}`
-    : `Payment issue with Pushpayan Nursery order ${orderNumber}`;
+    ? `Payment confirmed for Amar Gram order ${orderNumber}`
+    : `Payment issue with Amar Gram order ${orderNumber}`;
   const text = approved
-    ? `Hi ${order.first_name}, we have verified your Google Pay payment of ${amount} for order ${orderNumber}. We will start preparing your order now. 🌸`
+    ? `Hi ${order.first_name}, we have verified your Google Pay payment of ${amount} for order ${orderNumber}. We will start preparing your order now. 🧺`
     : `Hi ${order.first_name}, we could not verify the Google Pay payment for order ${orderNumber}.` +
       (note ? ` Reason: ${note}.` : '') +
-      ' Please reply to this email or contact Pushpayan Nursery support.';
+      ' Please reply to this email or contact Amar Gram support.';
 
   const results = await Promise.allSettled([
     sendEmail(order.email, subject, text),
@@ -92,8 +92,8 @@ export async function notifyPaymentDecision(order, action, note) {
 // ════════════════════════════════════════════════════════════
 //  HTML emails
 // ════════════════════════════════════════════════════════════
-const GREEN = '#1E4D3B', TERRACOTTA = '#C86D51', SAGE = '#E8EFEA';
-const orderNo = id => `PN-${String(id).padStart(6, '0')}`;
+const GREEN = '#B4532A', TERRACOTTA = '#C24A35', SAGE = '#FBEDE3';   // GREEN = brand orange (name kept)
+const orderNo = id => `AG-${String(id).padStart(6, '0')}`;
 const rupees  = n => `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 export function escapeHtml(v) {
@@ -104,12 +104,12 @@ function layout(title, inner) {
   return `<!doctype html><html><body style="margin:0;background:#F8F9F6;font-family:Arial,Helvetica,sans-serif;color:#1f2937">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F8F9F6;padding:24px 0"><tr><td align="center">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb">
-<tr><td style="background:${GREEN};padding:18px 24px;color:#ffffff;font-size:18px;font-weight:bold;letter-spacing:2px">🌸 PUSHPAYAN NURSERY</td></tr>
+<tr><td style="background:${GREEN};padding:18px 24px;color:#ffffff;font-size:18px;font-weight:bold;letter-spacing:2px">🧺 AMAR GRAM · আমার গ্রাম</td></tr>
 <tr><td style="padding:24px">
 <h1 style="margin:0 0 14px;font-size:20px;color:${GREEN}">${escapeHtml(title)}</h1>
 ${inner}
 </td></tr>
-<tr><td style="padding:14px 24px;background:${SAGE};font-size:12px;color:#4b5563">Pushpayan Nursery · Plants, saplings, pots and gardening supplies</td></tr>
+<tr><td style="padding:14px 24px;background:${SAGE};font-size:12px;color:#4b5563">Amar Gram · Groceries and daily essentials, delivered to your home</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -130,12 +130,12 @@ function addressLines(o) {
 
 /** The 6-digit code that confirms a new account. Throws if email is not set up. */
 export async function sendOtpEmail(to, code, username) {
-  const text = `Hi ${username}, your Pushpayan Nursery sign-up code is ${code}. It expires in 10 minutes. If you did not try to sign up, ignore this email.`;
+  const text = `Hi ${username}, your Amar Gram sign-up code is ${code}. It expires in 10 minutes. If you did not try to sign up, ignore this email.`;
   const html = layout('Confirm your email', `
-<p style="font-size:15px">Hi ${escapeHtml(username)}, use this code to finish creating your Pushpayan Nursery account:</p>
+<p style="font-size:15px">Hi ${escapeHtml(username)}, use this code to finish creating your Amar Gram account:</p>
 <p style="font-size:34px;font-weight:bold;letter-spacing:10px;color:${GREEN};background:${SAGE};text-align:center;padding:14px;border-radius:10px;margin:18px 0">${escapeHtml(code)}</p>
 <p style="font-size:13px;color:#6b7280">The code expires in 10 minutes. If you did not try to sign up, you can ignore this email.</p>`);
-  const sent = await sendEmail(to, `${code} is your Pushpayan Nursery code`, text, html);
+  const sent = await sendEmail(to, `${code} is your Amar Gram code`, text, html);
   if (!sent) throw new Error('Email is not set up on the server');
 }
 
@@ -158,12 +158,12 @@ export async function notifyAdminsNewOrder(recipients, order, items, adminUrl) {
     (order.distance_km != null ? `\nDistance: about ${order.distance_km} km` : '') + `\n\nOpen the admin page: ${adminUrl}`;
   const html = layout(`New order ${num}`, `
 <p style="font-size:15px;margin:0 0 6px"><strong>${rupees(order.total)}</strong> · ${escapeHtml(status)}</p>
-${order.distance_km != null ? `<p style="font-size:13px;color:#6b7280;margin:0 0 14px">About ${escapeHtml(order.distance_km)} km from the nursery</p>` : ''}
+${order.distance_km != null ? `<p style="font-size:13px;color:#6b7280;margin:0 0 14px">About ${escapeHtml(order.distance_km)} km from the shop</p>` : ''}
 ${itemsTable(items)}
 <p style="font-size:14px;margin:16px 0 4px;font-weight:bold">Deliver to</p>
 <p style="font-size:14px;margin:0 0 20px;line-height:1.5">${addressLines(order)}</p>
 ${button(adminUrl, 'Open admin orders')}`);
-  await sendEmail(recipients, `🌸 New order ${num}: ${rupees(order.total)}`, text, html);
+  await sendEmail(recipients, `🧺 New order ${num}: ${rupees(order.total)}`, text, html);
 }
 
 /**
@@ -173,10 +173,10 @@ ${button(adminUrl, 'Open admin orders')}`);
  * @param {{ name, price, categoryName, description, imageUrl, shopUrl }} product
  */
 export async function sendRestockEmail(to, username, product) {
-  const text = `Hi ${username}, good news: ${product.name} is back in stock at Pushpayan Nursery for ${rupees(product.price)}. Shop now: ${product.shopUrl}`;
+  const text = `Hi ${username}, good news: ${product.name} is back in stock at Amar Gram for ${rupees(product.price)}. Shop now: ${product.shopUrl}`;
   const img = product.imageUrl
     ? `<img src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.name)}" width="512" style="width:100%;max-width:512px;border-radius:12px;display:block;margin:0 0 16px">`
-    : `<div style="font-size:64px;text-align:center;background:${SAGE};border-radius:12px;padding:30px 0;margin:0 0 16px">🪴</div>`;
+    : `<div style="font-size:64px;text-align:center;background:${SAGE};border-radius:12px;padding:30px 0;margin:0 0 16px">🛒</div>`;
   const full = String(product.description ?? '');
   const desc = full.length > 220 ? `${full.slice(0, 220)}…` : full;
   const html = layout('It’s back in stock! 🌱', `
@@ -187,7 +187,7 @@ ${img}
 <p style="font-size:20px;font-weight:bold;color:${TERRACOTTA};margin:0 0 10px">${rupees(product.price)}</p>
 ${desc ? `<p style="font-size:14px;line-height:1.5;margin:0 0 20px">${escapeHtml(desc)}</p>` : ''}
 ${button(product.shopUrl, 'Shop Now')}
-<p style="font-size:12px;color:#9ca3af;margin:18px 0 0">Opens in the Pushpayan app if you have it, otherwise on our website. Stock is limited, so it may sell out again.</p>`);
+<p style="font-size:12px;color:#9ca3af;margin:18px 0 0">Opens in the Amar Gram app if you have it, otherwise on our website. Stock is limited, so it may sell out again.</p>`);
   await sendEmail(to, `🌱 ${product.name} is back in stock`, text, html);
 }
 

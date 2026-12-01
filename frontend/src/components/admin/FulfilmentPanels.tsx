@@ -109,7 +109,7 @@ export function OrdersPanel({ people }: { people: DeliveryPerson[] }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="PN-000123, name, phone, city…" className={cn(input, 'w-56')} />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="AG-000123, name, phone, city…" className={cn(input, 'w-56')} />
           <button onClick={() => load()} className="px-3 py-2 text-xs border border-gray-200 dark:border-gray-700 rounded-lg text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800">↺</button>
         </div>
       </div>
@@ -181,7 +181,7 @@ export function OrdersPanel({ people }: { people: DeliveryPerson[] }) {
                                 {o.items.map(i => (
                                   <div key={i.cactusId} className="flex items-center gap-2.5">
                                     <div className="w-9 h-9 rounded-lg bg-forest-50 dark:bg-forest-950 overflow-hidden flex items-center justify-center flex-shrink-0">
-                                      {i.thumbnailUrl ? <img src={i.thumbnailUrl} alt="" className="w-full h-full object-cover" /> : <span>{categoryEmoji(i.categoryName ?? '')}</span>}
+                                      {i.thumbnailUrl ? <img src={i.thumbnailUrl} alt="" className="w-full h-full object-cover" /> : <span>{categoryEmoji(i.categoryName ?? '', i.name)}</span>}
                                     </div>
                                     <p className="flex-1 text-gray-800 dark:text-gray-200">{i.name} <span className="text-gray-400">× {i.quantity}</span></p>
                                     <p className="text-gray-600 dark:text-gray-400">{formatPrice(i.unitPrice * i.quantity)}</p>
@@ -198,7 +198,7 @@ export function OrdersPanel({ people }: { people: DeliveryPerson[] }) {
                               <p className="text-gray-800 dark:text-gray-200 font-medium">{o.firstName} {o.lastName}</p>
                               <p className="text-gray-600 dark:text-gray-400 leading-relaxed">{o.line1}{o.line2 ? `, ${o.line2}` : ''}<br />{o.city}, {o.state} {o.zip}</p>
                               <p className="text-gray-600 dark:text-gray-400 mt-1">{o.phone ? <a className="hover:underline" href={`tel:${o.phone.replace(/[^\d+]/g, '')}`}>📞 {o.phone}</a> : 'No phone'} · {o.email}</p>
-                              {o.distanceKm != null && <p className="text-xs text-gray-400 mt-1">About {o.distanceKm} km from the nursery</p>}
+                              {o.distanceKm != null && <p className="text-xs text-gray-400 mt-1">About {o.distanceKm} km from the shop</p>}
                             </div>
                             {/* Controls */}
                             {cancelled ? (

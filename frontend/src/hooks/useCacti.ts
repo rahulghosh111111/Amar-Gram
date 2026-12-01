@@ -3,14 +3,15 @@
 // Replaces the old mock-based version entirely.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { cactusService } from '../services/cactusService';
+import { cactusService, type ProductSort } from '../services/cactusService';
 import type { CactusListItem, PagedResult } from '../types';
 
 interface UseCactiOptions {
   page:        number;
   pageSize?:   number;
   categoryId?: number;
-  search?:     string;   // client-side filter on top of DB results
+  search?:     string;   // English or Bengali name, or SKU
+  sort?:       ProductSort;
 }
 
 interface UseCactiResult {
@@ -25,6 +26,7 @@ export function useCacti({
   pageSize   = 12,
   categoryId,
   search     = '',
+  sort,
 }: UseCactiOptions): UseCactiResult {
   const [data,    setData]    = useState<PagedResult<CactusListItem> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -41,30 +43,18 @@ export function useCacti({
     setError(null);
 
     try {
-      const result = await cactusService.getAll(page, pageSize, categoryId);
+      const result = await cactusService.getAll(page, pageSize, categoryId, search, sort);
 
       // Discard if a newer request has already fired
       if (thisReq !== reqId.current) return;
-
-      // Apply optional client-side search filter on top
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        result.items = result.items.filter(
-          (c) =>
-            c.name.toLowerCase().includes(q) ||
-            c.categoryName.toLowerCase().includes(q) ||
-            (c.description ?? '').toLowerCase().includes(q),
-        );
-      }
-
       setData(result);
     } catch (err) {
       if (thisReq !== reqId.current) return;
-      setError(err instanceof Error ? err.message : 'Failed to load cacti.');
+      setError(err instanceof Error ? err.message : 'Failed to load products.');
     } finally {
       if (thisReq === reqId.current) setLoading(false);
     }
-  }, [page, pageSize, categoryId, search]);
+  }, [page, pageSize, categoryId, search, sort]);
 
   useEffect(() => { load(); }, [load]);
 

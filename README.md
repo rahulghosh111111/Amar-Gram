@@ -1,14 +1,25 @@
-<p align="center"><img src="frontend/public/brand/pushpayan-logo.png" alt="Pushpayan Nursery" width="300"></p>
+<p align="center"><img src="frontend/public/brand/amargram-logo.png" alt="Amar Gram – আমার গ্রাম" width="300"></p>
 
-# Pushpayan Nursery
+# Amar Gram (আমার গ্রাম)
 
-Online shop for Pushpayan Nursery, selling in Indian rupees (₹):
+Online grocery mart, selling in Indian rupees (₹): **1,019 products in 41 categories**
+(fresh fruits and vegetables, rice and grains, dal, spices, oils, dairy and eggs, meat and fish,
+snacks, beverages, household cleaning, personal care, baby products, stationery and more), each
+with its **English and Bengali name**, pack size, stock quantity, MFD, expiry date and SKU.
 
-1. **Flowering & Ornamental Plants**: seasonal flowers, roses, hibiscus, marigolds and decorative outdoor foliage
-2. **Fruit & Timber Saplings**: grafted fruit trees (mango, guava, lemon and more) and shade/forestry saplings
-3. **Indoor & Air-Purifying Plants**: low-maintenance houseplants, succulents and tabletop plants
-4. **Pots & Planters**: plastic, ceramic and clay pots in various sizes
-5. **Gardening Supplies**: potting mixes, organic manure/vermicompost, fertilisers and basic tools
+### The inventory sheet
+
+The catalogue comes from `Complete_Grocery_Mart_Inventory_English_Bengali.xlsx` and is loaded by
+`database/amargram-catalog-migration.sql` (applied by `npm run setup-db`). The sheet's prices,
+stock and dates are **sample values**: correct them from the Admin dashboard (Inventory → Edit)
+before going live. On the Admin dashboard the **Expired**, **Expiring in 7 days**, **Low stock**
+and **Out of stock** filters show what needs attention.
+
+- **Stock quantity**: an order takes the items off the shelf; cancelling it (or rejecting its
+  payment) puts them back. At 0 the product switches to Out of Stock by itself, and entering new
+  stock switches it back (and emails everyone who tapped *Notify me*).
+- **Expiry date**: a product past its expiry date can't be bought until its date or stock is updated.
+- **Search** matches English names, Bengali names and SKUs.
 
 Catalogue, cart, checkout with **Razorpay** online payments (UPI / Google Pay, cards,
 netbanking, wallets), live auctions, and an admin dashboard. Also:
@@ -116,17 +127,17 @@ public `https://` address. Locally that's worked out from `PORT` automatically.
 
 | Colour | Hex | Tailwind name | Used for |
 |--------|-----|---------------|----------|
-| Deep Forest Green | `#1E4D3B` | `forest-600` | Top bar, sidebar, main headings, primary buttons |
-| Warm Terracotta | `#C86D51` | `terracotta-500` | Buy Now and Pay buttons, badges, prices |
-| Mint | `#D1FAE5` | `mint` | Page background |
-| Soft Alabaster | `#F8F9F6` | `alabaster` | Round badge behind the logo |
-| Sage Tint | `#E8EFEA` | `sage` (= `forest-50`) | Product cards, category banners |
+| Village Orange (from the logo) | `#B4532A` | `forest-600` | Top bar, sidebar, main headings, primary buttons |
+| Brick Red | `#C24A35` | `terracotta-500` | Buy Now and Pay buttons, badges, prices |
+| Warm Cream | `#FFF4EA` | `mint` | Page background |
+| Soft Alabaster | `#FBF8F2` | `alabaster` | Round badge behind the logo |
+| Peach Tint | `#FBEDE3` | `sage` | Product cards, category banners |
 
 The full shades (`forest-50` … `forest-950`, `terracotta-50` … `terracotta-950`) are in
 `frontend/tailwind.config.ts`. The mobile app uses the same colours (`src/lib/theme.ts`).
 
-Logo files are in `frontend/public/brand/`: `pushpayan-mark.png` (the flower, transparent
-background) and `pushpayan-logo.png` (flower + name). The browser-tab icons are
+Logo files are in `frontend/public/brand/`: `amargram-mark.png` (village house and vegetable
+basket, transparent background) and `amargram-logo.png` (mark + "AMAR GRAM / আমার গ্রাম"). The browser-tab icons are
 `frontend/src/app/favicon.ico`, `icon.png` and `apple-icon.png`.
 
 ## Tech stack
@@ -196,7 +207,7 @@ over each step.
 2. **Packages.** `npm --prefix backend install` and `npm --prefix frontend install`.
 3. **Database server.** Pick one:
    - **Private database (default, no admin rights needed).** `npm --prefix backend run db:init`
-     creates a PostgreSQL server just for Pushpayan in `.localdb/` on `LOCAL_DB_PORT`, and
+     creates a PostgreSQL server just for Amar Gram in `.localdb/` on `LOCAL_DB_PORT`, and
      writes its generated password into `POSTGRES_URL`. It isn't a Windows service, so
      `npm run dev` starts it for you (or use `npm run db:start`).
    - **Your own PostgreSQL** (system service or hosted). Put its address in `POSTGRES_URL`
@@ -313,7 +324,7 @@ website is online over `https://` (Google doesn't accept Wi-Fi addresses like
 1. The customer clicks **Pay**. The server saves the order as `awaiting_payment` and
    creates a Razorpay order for the amount *it* calculated.
 2. Razorpay's own secure window opens (UPI / Google Pay, cards, netbanking, wallets).
-   Card numbers and UPI PINs never touch Pushpayan.
+   Card numbers and UPI PINs never touch Amar Gram.
 3. On success, the server checks Razorpay's signature and marks the order `paid`.
 4. If the customer closes the window, the order stays unpaid and they can finish later
    with **Pay now** on the order page or in My Orders. No duplicate order is created.

@@ -1,11 +1,12 @@
 import type { Config } from 'tailwindcss';
 
-// Pushpayan Nursery brand colours
-//   forest-600      #1E4D3B  Deep Forest Green  — navigation bar, main headings, primary buttons
-//   terracotta-500  #C86D51  Warm Terracotta    — Buy Now / Pay buttons, sale badges, prices
-//   mint            #D1FAE5  Mint green         — page background
-//   alabaster       #F8F9F6  Soft off-white     — behind the logo
-//   sage            #E8EFEA  Sage Tint          — product cards, review boxes, category banners
+// Amar Gram brand colours (taken from the logo's orange)
+// The main scale is still called "forest" so every class in the code keeps working.
+//   forest-600      #B4532A  Village Orange     — navigation bar, main headings, primary buttons
+//   terracotta-500  #C24A35  Brick Red          — Buy Now / Pay buttons, sale badges, prices
+//   mint            #FFF4EA  Warm Cream         — page background
+//   alabaster       #FBF8F2  Soft off-white     — behind the logo
+//   sage            #FBEDE3  Peach Tint         — product cards, review boxes, category banners
 const config: Config = {
   content: ['./src/**/*.{ts,tsx}'],
   darkMode: 'class',
@@ -17,34 +18,34 @@ const config: Config = {
       },
       colors: {
         forest: {
-          50:  '#E8EFEA',
-          100: '#D3E3D8',
-          200: '#A8C9B5',
-          300: '#79AB90',
-          400: '#4E8C6F',
-          500: '#2F6C53',
-          600: '#1E4D3B',
-          700: '#193F31',
-          800: '#143327',
-          900: '#0F271E',
-          950: '#0A1B15',
+          50:  '#FDF1EA',
+          100: '#FADFCF',
+          200: '#F3BE9F',
+          300: '#E99A6E',
+          400: '#DD7C48',
+          500: '#CC6533',
+          600: '#B4532A',
+          700: '#934323',
+          800: '#73351D',
+          900: '#552817',
+          950: '#331810',
         },
         terracotta: {
-          50:  '#FBF2EF',
-          100: '#F6E2DA',
-          200: '#ECC3B4',
-          300: '#E0A089',
-          400: '#D4846A',
-          500: '#C86D51',
-          600: '#B0583D',
-          700: '#8F4632',
-          800: '#6E3728',
-          900: '#4F281E',
-          950: '#2E1711',
+          50:  '#FCEFEC',
+          100: '#F8DCD6',
+          200: '#EFB7AB',
+          300: '#E38E7D',
+          400: '#D56A57',
+          500: '#C24A35',
+          600: '#A63B29',
+          700: '#862F21',
+          800: '#66241A',
+          900: '#481A13',
+          950: '#2A0F0B',
         },
-        mint:      '#D1FAE5',
-        alabaster: '#F8F9F6',
-        sage:      '#E8EFEA',
+        mint:      '#FFF4EA',
+        alabaster: '#FBF8F2',
+        sage:      '#FBEDE3',
       },
       borderRadius: { xl: '16px' },
     },

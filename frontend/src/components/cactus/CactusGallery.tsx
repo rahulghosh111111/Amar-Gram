@@ -14,7 +14,7 @@ interface CactusGalleryProps {
   emoji?: string;   // shown when there are no photos
 }
 
-export function CactusGallery({ media, name, emoji = '🪴' }: CactusGalleryProps) {
+export function CactusGallery({ media, name, emoji = '🛒' }: CactusGalleryProps) {
   const images = media.filter((m) => m.type === 'Image');
   const video  = media.find((m)  => m.type === 'Video');
 

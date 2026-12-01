@@ -46,7 +46,7 @@ export function DeliveriesPage() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!isLoggedIn) { openModal('Delivery staff: log in with the email the nursery added for you.', 'login'); return; }
+    if (!isLoggedIn) { openModal('Delivery staff: log in with the email the shop added for you.', 'login'); return; }
     if (isDelivery) load();
     else refreshUser();   // the admin may have just added this person
   }, [authLoading, isLoggedIn, isDelivery, load, openModal, refreshUser]);
@@ -75,12 +75,12 @@ export function DeliveriesPage() {
         <h1 className="font-display text-2xl text-forest-600 dark:text-white mb-2">Delivery staff only</h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
           {isLoggedIn
-            ? 'This account is not on the delivery staff list. Ask the nursery to add your email, then refresh this page.'
-            : 'Log in (or sign in with Google) using the email address the nursery added for you.'}
+            ? 'This account is not on the delivery staff list. Ask the shop to add your email, then refresh this page.'
+            : 'Log in (or sign in with Google) using the email address the shop added for you.'}
         </p>
         {isLoggedIn
           ? <button onClick={() => refreshUser()} className="px-6 py-3 bg-forest-600 text-white rounded-xl font-medium hover:bg-forest-700">Check again</button>
-          : <button onClick={() => openModal('Delivery staff: log in with the email the nursery added for you.', 'login')} className="px-6 py-3 bg-forest-600 text-white rounded-xl font-medium hover:bg-forest-700">Log In</button>}
+          : <button onClick={() => openModal('Delivery staff: log in with the email the shop added for you.', 'login')} className="px-6 py-3 bg-forest-600 text-white rounded-xl font-medium hover:bg-forest-700">Log In</button>}
         <button onClick={() => router.push('/home')} className="block mx-auto mt-4 text-sm text-gray-400 hover:underline">Back to the shop</button>
       </div>
     );
@@ -102,9 +102,9 @@ export function DeliveriesPage() {
 
       {data && data.active.length === 0 && (
         <div className="text-center py-16 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl">
-          <p className="text-5xl mb-3">🌿</p>
+          <p className="text-5xl mb-3">🛵</p>
           <p className="font-semibold text-gray-700 dark:text-gray-300">No deliveries right now</p>
-          <p className="text-sm text-gray-400 mt-1">New orders appear here as soon as the nursery assigns them to you.</p>
+          <p className="text-sm text-gray-400 mt-1">New orders appear here as soon as the shop assigns them to you.</p>
         </div>
       )}
 
@@ -135,7 +135,7 @@ export function DeliveriesPage() {
                   </p>
                   <div className="flex flex-wrap items-center gap-3 mt-2">
                     <a href={o.mapsUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-forest-600 dark:text-forest-400 hover:underline">🗺️ Open in Maps</a>
-                    {o.distanceKm != null && <span className="text-xs text-gray-400">~{o.distanceKm} km from the nursery</span>}
+                    {o.distanceKm != null && <span className="text-xs text-gray-400">~{o.distanceKm} km from the shop</span>}
                   </div>
                 </div>
                 <div>
@@ -144,7 +144,7 @@ export function DeliveriesPage() {
                     {o.items.map(i => (
                       <div key={i.cactusId} className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-lg bg-forest-50 dark:bg-forest-950 overflow-hidden flex items-center justify-center flex-shrink-0">
-                          {i.thumbnailUrl ? <img src={i.thumbnailUrl} alt="" className="w-full h-full object-cover" /> : <span>{categoryEmoji(i.categoryName ?? '')}</span>}
+                          {i.thumbnailUrl ? <img src={i.thumbnailUrl} alt="" className="w-full h-full object-cover" /> : <span>{categoryEmoji(i.categoryName ?? '', i.name)}</span>}
                         </div>
                         <p className="text-sm text-gray-800 dark:text-gray-200 flex-1">{i.name}</p>
                         <span className="text-sm font-bold text-gray-700 dark:text-gray-300">× {i.quantity}</span>
@@ -162,7 +162,7 @@ export function DeliveriesPage() {
                   className="w-full py-3.5 rounded-xl bg-forest-600 hover:bg-forest-700 disabled:opacity-50 text-white font-bold text-base flex items-center justify-center gap-2 transition-colors">
                   {busy === o.id ? <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : '✅'} Mark as Delivered
                 </button>
-                {o.paymentStatus !== 'paid' && <p className="text-xs text-amber-600 dark:text-amber-400 text-center mt-2">Not paid yet. Please call the nursery before delivering.</p>}
+                {o.paymentStatus !== 'paid' && <p className="text-xs text-amber-600 dark:text-amber-400 text-center mt-2">Not paid yet. Please call the shop before delivering.</p>}
               </div>
             </div>
           );

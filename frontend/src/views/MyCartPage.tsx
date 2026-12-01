@@ -32,7 +32,7 @@ export function MyCartPage() {
         <EmptyState
           icon="🛒"
           title="Your cart is empty"
-          description="Looks like you haven't added anything yet. Browse the nursery and find a plant you love!"
+          description="Looks like you haven't added anything yet. Browse the shop and fill your basket!"
           action={{ label: 'Browse Collection', onClick: () => router.push('/home') }}
           secondaryAction={{ label: 'View Auctions', onClick: () => router.push('/auctions') }}
         />
@@ -103,7 +103,7 @@ export function MyCartPage() {
                 <div className="w-20 h-20 rounded-xl bg-forest-50 dark:bg-forest-950 flex-shrink-0 overflow-hidden flex items-center justify-center">
                   {item.thumbnailUrl
                     ? <img src={item.thumbnailUrl} alt={item.name} className="w-full h-full object-cover" />
-                    : <span className="text-3xl">{categoryEmoji(item.categoryName)}</span>
+                    : <span className="text-3xl">{categoryEmoji(item.categoryName, item.name)}</span>
                   }
                 </div>
 
@@ -206,7 +206,7 @@ export function MyCartPage() {
 
             {/* Trust badges */}
             <div className="flex items-center justify-center gap-4 pt-2">
-              {['🔒 Secure', '↩️ Easy returns', '🌿 Live guarantee'].map((t) => (
+              {['🔒 Secure payment', '📅 Dates checked', '🚚 Home delivery'].map((t) => (
                 <span key={t} className="text-[10px] text-gray-400 dark:text-gray-500">{t}</span>
               ))}
             </div>

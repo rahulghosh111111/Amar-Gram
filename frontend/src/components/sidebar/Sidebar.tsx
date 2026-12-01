@@ -66,8 +66,8 @@ export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onClose }: Si
       <Link href="/home" onClick={onClose} className="flex items-center gap-3 px-3 h-16 border-b border-white/10 flex-shrink-0">
         <BrandMark size={40} />
         <span className={cn('leading-none whitespace-nowrap transition-all duration-200', collapsed ? 'lg:opacity-0 lg:w-0 lg:overflow-hidden' : 'opacity-100')}>
-          <span className="block text-[17px] font-bold tracking-[0.14em] text-white">PUSHPAYAN</span>
-          <span className="block mt-1 text-[9px] font-semibold tracking-[0.5em] text-forest-200">NURSERY</span>
+          <span className="block text-[17px] font-bold tracking-[0.12em] text-white">AMAR GRAM</span>
+          <span lang="bn" className="block mt-1 text-[12px] font-semibold tracking-[0.08em] text-forest-200">আমার গ্রাম</span>
         </span>
       </Link>
 

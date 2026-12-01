@@ -2,7 +2,7 @@
 // Products this browser looked at recently (kept in localStorage, newest first).
 import type { CactusDetail, CactusListItem } from '../types';
 
-const KEY = 'pushpayan_recently_viewed';
+const KEY = 'amargram_recently_viewed';
 const MAX = 12;
 
 export function readRecent(): CactusListItem[] {

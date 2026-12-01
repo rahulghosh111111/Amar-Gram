@@ -1,4 +1,4 @@
-// scripts/setup-db.js — create the Pushpayan database and load all tables.
+// scripts/setup-db.js — create the Amar Gram database and load all tables.
 //
 // Usage (from the project folder):
 //   npm --prefix backend run setup-db
@@ -27,6 +27,7 @@ const MIGRATIONS = [
   'razorpay-migration.sql',
   'pushpayan-catalog-migration.sql',
   'delivery-features-migration.sql',
+  'amargram-catalog-migration.sql',
 ];
 
 const DB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'database');
@@ -82,12 +83,12 @@ const { rows: done } = await db.query('SELECT filename FROM schema_migrations');
 const applied = new Set(done.map(r => r.filename));
 
 if (applied.size === 0) {
-  // A database that already has Pushpayan tables but no record of migrations
+  // A database that already has Amar Gram tables but no record of migrations
   // was set up by hand. Re-running the base schema would duplicate the sample data.
   const { rowCount: hasTables } = await db.query("SELECT 1 FROM information_schema.tables WHERE table_name = 'cactus'");
   if (hasTables) {
     await db.end();
-    fail(`"${dbName}" already has Pushpayan tables that were loaded by hand, so they weren't touched.\n` +
+    fail(`"${dbName}" already has Amar Gram tables that were loaded by hand, so they weren't touched.\n` +
          '   Apply any new migration files manually with psql (see README), or use a new database name.');
   }
 }

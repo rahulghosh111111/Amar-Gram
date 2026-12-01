@@ -25,7 +25,7 @@ export const PAYMENT_STATUS: Record<string, { label: string; cls: string }> = {
 /** The stages an admin can move an order to, in order. */
 export const ADMIN_STAGES: { value: string; label: string }[] = [
   { value: 'confirmed',        label: '1 · Order Confirmed' },
-  { value: 'quality_check',    label: '2 · Nursery Quality Check' },
+  { value: 'quality_check',    label: '2 · Quality & Date Check' },
   { value: 'packed',           label: '3 · Safely Packed' },
   { value: 'out_for_delivery', label: '4 · Out for Delivery' },
   { value: 'ready_for_pickup', label: '4 · Ready for Pickup' },
