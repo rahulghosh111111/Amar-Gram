@@ -1,5 +1,5 @@
 // src/utils/money.ts
-// Every price in Pushpayan Nursery is in Indian rupees (INR).
+// Every price in Amar Gram is in Indian rupees (INR).
 // Use formatPrice() everywhere a price is shown so the format stays consistent:
 //   formatPrice(499)     → "₹499"
 //   formatPrice(1440)    → "₹1,440"

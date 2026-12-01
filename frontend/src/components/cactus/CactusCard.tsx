@@ -1,14 +1,15 @@
 'use client';
 
 // src/components/cactus/CactusCard.tsx
-// One product tile: picture, category, name, rating and price, with a round
-// button. Clicking anywhere opens /product/:id (buying happens there).
+// One product tile: picture, category, English + Bengali name, pack size,
+// rating and price, with a round button. Clicking anywhere opens /product/:id (buying happens there).
 
 import { categoryEmoji } from '../../utils/categoryEmoji';
 import { useRouter } from 'next/navigation';
 import { CactusListItem } from '../../types';
 import { formatPrice } from '@/utils/money';
 import { cn } from '../../utils/cn';
+import { isAvailable, LOW_STOCK } from '@/utils/grocery';
 
 interface CactusCardProps {
   cactus: CactusListItem;
@@ -16,7 +17,8 @@ interface CactusCardProps {
 
 export function CactusCard({ cactus }: CactusCardProps) {
   const router  = useRouter();
-  const soldOut = !cactus.hasAuction && cactus.inStock === false;
+  const soldOut = !cactus.hasAuction && !isAvailable(cactus);
+  const lowStock = !soldOut && cactus.stockQty != null && cactus.stockQty <= LOW_STOCK;
   const open    = () => router.push(`/product/${cactus.id}`);
 
   return (
@@ -25,7 +27,7 @@ export function CactusCard({ cactus }: CactusCardProps) {
       tabIndex={0}
       onClick={open}
       onKeyDown={(e) => e.key === 'Enter' && open()}
-      aria-label={`${cactus.name}, ${formatPrice(Number(cactus.basePrice))}`}
+      aria-label={`${cactus.name}${cactus.packSize ? `, ${cactus.packSize}` : ''}, ${formatPrice(Number(cactus.basePrice))}`}
       className="group bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl overflow-hidden cursor-pointer shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-xl hover:border-forest-200 dark:hover:border-forest-800 flex flex-col outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
     >
       {/* ── Picture ── */}
@@ -39,7 +41,7 @@ export function CactusCard({ cactus }: CactusCardProps) {
           />
         ) : (
           <span className={cn('text-6xl sm:text-7xl select-none transition-transform duration-500 group-hover:scale-110', soldOut && 'grayscale opacity-60')}>
-            {categoryEmoji(cactus.categoryName)}
+            {categoryEmoji(cactus.categoryName, cactus.name)}
           </span>
         )}
 
@@ -51,21 +53,30 @@ export function CactusCard({ cactus }: CactusCardProps) {
           <span className="absolute top-2.5 right-2.5 flex items-center gap-1 text-[10px] font-bold uppercase px-2 py-1 rounded-full bg-red-600 text-white">
             <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />Live
           </span>
-        ) : soldOut && (
+        ) : soldOut ? (
           <span className="absolute top-2.5 right-2.5 text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-full bg-gray-900/80 text-white">
             Out of Stock
+          </span>
+        ) : lowStock && (
+          <span className="absolute top-2.5 right-2.5 text-[10px] font-bold px-2 py-1 rounded-full bg-amber-500 text-white">
+            Only {cactus.stockQty} left
           </span>
         )}
       </div>
 
       {/* ── Details ── */}
       <div className="p-3.5 sm:p-4 flex flex-col flex-1 gap-1">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 truncate">
-          {cactus.categoryName}
-        </p>
-        <h3 className="text-sm sm:text-[15px] font-semibold text-gray-900 dark:text-white leading-snug line-clamp-2 min-h-[2.5em]">
+        <h3 className="text-sm sm:text-[15px] font-semibold text-gray-900 dark:text-white leading-snug line-clamp-2">
           {cactus.name}
         </h3>
+        {cactus.nameBn && (
+          <p lang="bn" className="text-[13px] text-gray-500 dark:text-gray-400 leading-snug truncate">{cactus.nameBn}</p>
+        )}
+        {cactus.packSize && (
+          <span className="self-start text-[11px] font-medium px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
+            {cactus.packSize}
+          </span>
+        )}
         {cactus.ratingCount > 0 && (
           <p className="text-xs text-amber-500">
             ★ <span className="font-semibold text-gray-700 dark:text-gray-300">{cactus.rating.toFixed(1)}</span>

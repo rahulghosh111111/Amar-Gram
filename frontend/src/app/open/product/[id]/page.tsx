@@ -1,7 +1,7 @@
 'use client';
 
 // /open/product/:id — the "Shop Now" link in back-in-stock emails.
-// Opens the product in the Pushpayan app when it is installed, otherwise
+// Opens the product in the Amar Gram app when it is installed, otherwise
 // shows it on this website:
 //  • Android: an intent:// link; Chrome opens the app, or the fallback URL
 //    (this website's product page) when the app is not installed.

@@ -103,7 +103,7 @@ export function AuthModal({ isOpen, onClose, reason, defaultTab = 'login' }: Aut
     setLoginErrors(errs);
     if (Object.keys(errs).length) return;
     setLoading(true); setApiError('');
-    try { await login(loginEmail.trim(), loginPassword); showToast('Welcome back! 🌸'); onClose(); }
+    try { await login(loginEmail.trim(), loginPassword); showToast('Welcome back! 🧺'); onClose(); }
     catch (err) { setApiError(err instanceof Error ? err.message : 'Login failed'); }
     finally { setLoading(false); }
   };
@@ -131,7 +131,7 @@ export function AuthModal({ isOpen, onClose, reason, defaultTab = 'login' }: Aut
     if (!codeFor) return;
     if (!/^\d{6}$/.test(code)) { setApiError('Enter the 6-digit code from the email'); return; }
     setLoading(true); setApiError('');
-    try { await verifyCode(codeFor, code); showToast('Account created! Welcome to Pushpayan 🌸'); onClose(); }
+    try { await verifyCode(codeFor, code); showToast('Account created! Welcome to Amar Gram 🧺'); onClose(); }
     catch (err) { setApiError(err instanceof Error ? err.message : 'Could not check the code'); }
     finally { setLoading(false); }
   };
@@ -157,8 +157,8 @@ export function AuthModal({ isOpen, onClose, reason, defaultTab = 'login' }: Aut
       <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-md overflow-hidden max-h-[calc(100vh-2rem)] overflow-y-auto">
         <div className="relative px-6 pt-6 pb-4 text-center border-b border-gray-100 dark:border-gray-800">
           <BrandMark size={56} className="mx-auto mb-2" />
-          <h2 className="text-xl font-bold tracking-[0.14em] text-forest-600 dark:text-white">PUSHPAYAN</h2>
-          <p className="text-[10px] font-semibold tracking-[0.45em] text-forest-500 dark:text-forest-300 -mt-0.5">NURSERY</p>
+          <h2 className="text-xl font-bold tracking-[0.12em] text-forest-600 dark:text-white">AMAR GRAM</h2>
+          <p lang="bn" className="text-sm font-semibold text-forest-500 dark:text-forest-300 -mt-0.5">আমার গ্রাম</p>
           {reason && !codeFor && <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950 rounded-lg px-3 py-2 mt-3 border border-amber-100 dark:border-amber-900">{reason}</p>}
           <button onClick={onClose} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" aria-label="Close">✕</button>
         </div>

@@ -3,7 +3,7 @@
 // src/views/CheckoutPage.tsx
 // Two steps: delivery address → review & pay.
 // Before the review step the address is checked against the delivery area
-// (we deliver within 40 km of the nursery). The customer can also share their
+// (we deliver within 40 km of the shop). The customer can also share their
 // current location instead of relying on the typed address. The server repeats
 // the same check when the order is placed.
 // Payment happens in Razorpay's own secure window (UPI / Google Pay, cards,
@@ -254,7 +254,7 @@ export function CheckoutPage() {
       await clearCart();
 
       const outcome = await payWithRazorpay(body.id, body.razorpay);
-      if (outcome === 'paid') showToast('Payment successful! Thank you 🌸');
+      if (outcome === 'paid') showToast('Payment successful! Thank you 🧺');
       else showToast('Payment not completed. You can pay any time from your order page.', 'error');
       router.push(`/order-confirmed?id=${body.id}`);
     } catch (err) {
@@ -277,7 +277,7 @@ export function CheckoutPage() {
             <div className="w-10 h-10 rounded-lg bg-forest-50 dark:bg-forest-950 flex items-center justify-center flex-shrink-0 overflow-hidden">
               {item.thumbnailUrl
                 ? <img src={item.thumbnailUrl} alt={item.name} className="w-full h-full object-cover rounded-lg" />
-                : <span>🪴</span>}
+                : <span>🛒</span>}
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-medium text-gray-800 dark:text-gray-200 truncate">{item.name}</p>
@@ -358,7 +358,7 @@ export function CheckoutPage() {
               </div>
               {config.deliveryCheck && (
                 <p className="text-xs text-gray-500 dark:text-gray-400 -mt-3 mb-4">
-                  🚚 We deliver within {config.deliveryRadiusKm} km of Pushpayan Nursery. Your address is checked before payment.
+                  🚚 We deliver within {config.deliveryRadiusKm} km of Amar Gram. Your address is checked before payment.
                 </p>
               )}
               <div className="grid grid-cols-2 gap-4">
@@ -454,7 +454,7 @@ export function CheckoutPage() {
                       Pay securely with <strong>Razorpay</strong>: UPI (Google Pay, PhonePe, Paytm), cards,
                       netbanking or wallets. A secure payment window opens when you click Pay.
                     </p>
-                    <p className="text-[11px] text-gray-400 mt-2">🔒 Your card and UPI details go straight to Razorpay, never to Pushpayan.</p>
+                    <p className="text-[11px] text-gray-400 mt-2">🔒 Your card and UPI details go straight to Razorpay, never to Amar Gram.</p>
                   </>
                 ) : (
                   <p className="text-sm text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-lg p-3">
@@ -465,14 +465,14 @@ export function CheckoutPage() {
 
               {/* Items */}
               <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5">
-                <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">🪴 Items ({shownItems.length})</p>
+                <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">🧺 Items ({shownItems.length})</p>
                 <div className="flex flex-col gap-3">
                   {shownItems.map(item => (
                     <div key={item.id} className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-lg bg-forest-50 dark:bg-forest-950 flex items-center justify-center flex-shrink-0 overflow-hidden">
                         {item.thumbnailUrl
                           ? <img src={item.thumbnailUrl} alt="" className="w-full h-full object-cover rounded-lg" />
-                          : <span>🪴</span>}
+                          : <span>🛒</span>}
                       </div>
                       <div className="flex-1">
                         <p className="text-sm font-medium text-gray-800 dark:text-gray-200">{item.name}</p>
@@ -494,8 +494,8 @@ export function CheckoutPage() {
               )}
 
               <p className="text-[11px] text-gray-400 dark:text-gray-500 text-center leading-relaxed">
-                🚫 All products are non-refundable. You can cancel an order until it leaves the nursery.<br />
-                By placing your order you agree to Pushpayan Nursery&apos;s Terms of Service and Privacy Policy.
+                🚫 All products are non-refundable. You can cancel an order until it leaves the shop.<br />
+                By placing your order you agree to Amar Gram&apos;s Terms of Service and Privacy Policy.
               </p>
 
               <div className="flex justify-between">

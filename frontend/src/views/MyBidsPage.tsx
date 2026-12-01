@@ -170,7 +170,7 @@ export function MyBidsPage() {
                           <div className="w-10 h-10 bg-forest-50 dark:bg-forest-900 rounded-lg flex items-center justify-center text-xl flex-shrink-0">
                             {bid.thumbnailUrl
                               ? <img src={bid.thumbnailUrl} alt="" className="w-full h-full object-cover rounded-lg" />
-                              : '🪴'
+                              : '🛒'
                             }
                           </div>
                           <span className="font-medium text-gray-900 dark:text-white">{bid.cactusName}</span>

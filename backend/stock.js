@@ -3,10 +3,66 @@
 // When an admin switches a product back to In Stock (or presses "Notify"),
 // everyone waiting for it gets a "back in stock" email with the picture and a
 // Shop Now button. The button goes to <website>/open/product/<id>, which opens
-// the product in the Pushpayan app when it is installed and on the website
+// the product in the Amar Gram app when it is installed and on the website
 // otherwise.
 
 import { sendRestockEmail, notificationStatus } from './notify.js';
+
+// ── Stock quantity ──────────────────────────────────────────────────────────
+// Products from the inventory sheet have a stock quantity. Placing an order
+// takes it off the shelf; cancelling the order (or rejecting its payment) puts
+// it back. A product whose quantity reaches 0 is switched to Out of Stock.
+// Products without a quantity (stock_qty NULL) are only controlled by the switch.
+
+/** Take an order's items off the shelf. Call inside the order's transaction. */
+export async function takeStock(client, orderId) {
+  await client.query(
+    `UPDATE cactus c SET stock_qty = GREATEST(c.stock_qty - oi.quantity, 0),
+                         in_stock  = c.in_stock AND c.stock_qty - oi.quantity > 0,
+                         updated_at = NOW()
+     FROM order_items oi WHERE oi.order_id=$1 AND oi.cactus_id=c.id AND c.stock_qty IS NOT NULL`, [orderId]);
+  await client.query('UPDATE orders SET stock_taken=true WHERE id=$1', [orderId]);
+}
+
+/** Put a cancelled order's items back on the shelf (once). Call inside a transaction. */
+export async function returnStock(client, orderId) {
+  const { rowCount } = await client.query(
+    'UPDATE orders SET stock_taken=false WHERE id=$1 AND stock_taken', [orderId]);
+  if (!rowCount) return;
+  await client.query(
+    `UPDATE cactus c SET in_stock  = c.in_stock OR (c.stock_qty = 0 AND NOT c.archived),
+                         stock_qty = c.stock_qty + oi.quantity,
+                         updated_at = NOW()
+     FROM order_items oi WHERE oi.order_id=$1 AND oi.cactus_id=c.id AND c.stock_qty IS NOT NULL`, [orderId]);
+}
+
+/** Read the grocery fields of the admin product form. Empty fields become NULL. */
+export function groceryFields(fields) {
+  const str  = f => String((Array.isArray(f) ? f[0] : f) ?? '').trim();
+  const date = (f, label) => {
+    const v = str(f);
+    if (!v) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || isNaN(Date.parse(v))) throw new Error(`${label} must be a date (YYYY-MM-DD)`);
+    return v;
+  };
+  try {
+    const qty = str(fields.stockQty);
+    const stockQty = qty === '' ? null : Number(qty);
+    if (stockQty != null && (!Number.isInteger(stockQty) || stockQty < 0 || stockQty > 1_000_000))
+      throw new Error('Stock quantity must be a whole number, 0 or more');
+    const mfdDate = date(fields.mfdDate, 'MFD');
+    const expiryDate = date(fields.expiryDate, 'Expiry date');
+    if (mfdDate && expiryDate && expiryDate < mfdDate) throw new Error('Expiry date is before the MFD');
+    return {
+      nameBn:   str(fields.nameBn).slice(0, 200) || null,
+      packSize: str(fields.packSize).slice(0, 50) || null,
+      sku:      str(fields.sku).slice(0, 40).toUpperCase() || null,
+      stockQty, mfdDate, expiryDate,
+    };
+  } catch (err) {
+    return { error: err.message };
+  }
+}
 
 export function registerStockRoutes(app, { pool, authenticate, adminOnly, webUrl }) {
   const absolute = url => (!url ? null : /^https?:\/\//i.test(url) ? url : `${webUrl}${url.startsWith('/') ? '' : '/'}${url}`);
@@ -85,8 +141,10 @@ export function registerStockRoutes(app, { pool, authenticate, adminOnly, webUrl
     if (!Number.isInteger(id) || typeof req.body?.inStock !== 'boolean')
       return res.status(400).json({ error: 'Send { inStock: true | false }' });
     try {
-      const { rows: [before] } = await pool.query('SELECT in_stock, name FROM cactus WHERE id=$1', [id]);
+      const { rows: [before] } = await pool.query('SELECT in_stock, name, stock_qty FROM cactus WHERE id=$1', [id]);
       if (!before) return res.status(404).json({ error: 'Product not found' });
+      if (req.body.inStock && before.stock_qty === 0)
+        return res.status(409).json({ error: 'Stock quantity is 0. Edit the product and enter the new stock quantity: it switches back to In Stock by itself.' });
       await pool.query('UPDATE cactus SET in_stock=$2, updated_at=NOW() WHERE id=$1', [id, req.body.inStock]);
       console.log(`📦 "${before.name}" marked ${req.body.inStock ? 'IN stock' : 'OUT of stock'}`);
 
@@ -112,4 +170,6 @@ export function registerStockRoutes(app, { pool, authenticate, adminOnly, webUrl
       res.status(500).json({ error: err.message });
     }
   });
+
+  return { sendRestockAlerts };
 }

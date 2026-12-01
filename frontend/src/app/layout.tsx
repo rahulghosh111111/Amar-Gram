@@ -11,8 +11,8 @@ const dmSans  = DM_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700
 const dmSerif = DM_Serif_Display({ subsets: ['latin'], weight: '400', variable: '--font-dm-serif' });
 
 export const metadata: Metadata = {
-  title:       { default: 'Pushpayan Nursery', template: '%s · Pushpayan Nursery' },
-  description: 'Flowering plants, fruit and timber saplings, indoor plants, pots and gardening supplies. Buy online or bid in live auctions.',
+  title:       { default: 'Amar Gram · আমার গ্রাম', template: '%s · Amar Gram' },
+  description: 'Amar Gram grocery mart: fresh fruits and vegetables, rice, dal, spices, dairy, snacks, household and personal care products, delivered to your home.',
 };
 
 // Applies the saved dark/light theme before the first paint (no white flash)

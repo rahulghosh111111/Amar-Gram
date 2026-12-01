@@ -1,53 +1,97 @@
 // src/utils/careTips.ts
-// Care tips by category (same text as the mobile app). Used on product
-// pages and, after delivery, on the order tracking page.
+// Storage and handling tips by kind of product. Used on product pages and,
+// after delivery, on the order tracking page.
 
 export interface CareTip { icon: string; title: string; detail: string }
 
-export const CARE_TIPS: Record<string, CareTip[]> = {
-  default: [
-    { icon: "💧", title: "Watering", detail: "Water when the top 2–3 cm of soil feels dry, and water deeply so it reaches the roots. Empty any water left standing in the saucer." },
-    { icon: "☀️", title: "Light", detail: "Most plants grow best with plenty of bright light. Check the label to see whether your plant prefers full sun or partial shade." },
-    { icon: "🪴", title: "Soil", detail: "Use a fresh, well-draining potting mix with some compost or vermicompost mixed in." },
-    { icon: "🌱", title: "Feeding", detail: "Feed once a month in the growing season with vermicompost or a balanced fertiliser." },
-    { icon: "🐛", title: "Pests", detail: "Look under the leaves every week. Spray neem oil (5 ml per litre of water) at the first sign of insects." },
+/** Which group of tips each inventory category uses. Categories not listed use "pantry". */
+const GROUP: Record<string, TipGroup> = {
+  'Fresh Fruits':                  'fresh',
+  'Fresh Vegetables':              'fresh',
+  'Dairy & Eggs':                  'chilled',
+  'Bakery Products':               'bakery',
+  'Frozen Foods':                  'frozen',
+  'Meat, Fish & Seafood':          'meat',
+  'Baby Products':                 'care',
+  'Beauty & Cosmetics':            'care',
+  'Feminine Hygiene':              'care',
+  'Health & First Aid':            'care',
+  'Personal Care & Hygiene':       'care',
+  'Household Cleaning':            'cleaning',
+  'Home Fragrance & Air Care':     'cleaning',
+  'Automotive & Travel':           'goods',
+  'Clothing & Accessories':        'goods',
+  'Electronics & Accessories':     'goods',
+  'Food Storage':                  'goods',
+  'Gardening & Outdoor':           'goods',
+  'Home & Utility':                'goods',
+  'Home Decor':                    'goods',
+  'Kitchen Essentials':            'goods',
+  'Paper & Disposable Items':      'goods',
+  'Seasonal & Festival':           'goods',
+  'Sports & Fitness':              'goods',
+  'Stationery & Office Supplies':  'goods',
+  'Toys & Entertainment':          'goods',
+  'Pet Products':                  'pantry',
+};
+
+type TipGroup = 'pantry' | 'fresh' | 'chilled' | 'bakery' | 'frozen' | 'meat' | 'care' | 'cleaning' | 'goods';
+
+export const TIP_GROUP_LABEL: Record<TipGroup, string> = {
+  pantry: 'Dry groceries', fresh: 'Fruits & vegetables', chilled: 'Dairy & eggs', bakery: 'Bakery',
+  frozen: 'Frozen food', meat: 'Meat & fish', care: 'Personal care', cleaning: 'Cleaning products', goods: 'Home & general goods',
+};
+
+export const CARE_TIPS: Record<TipGroup, CareTip[]> = {
+  pantry: [
+    { icon: '🫙', title: 'Store airtight', detail: 'After opening, move rice, dal, flour, spices and snacks into clean, dry, airtight containers to keep out moisture and insects.' },
+    { icon: '🌡️', title: 'Cool and dry', detail: 'Keep them in a cool, dry cupboard away from the stove and direct sunlight.' },
+    { icon: '📅', title: 'Check the date', detail: 'Use the oldest pack first and finish it before the expiry date printed on the pack.' },
   ],
-  "Flowering & Ornamental Plants": [
-    { icon: "💧", title: "Watering", detail: "Water when the top 2–3 cm of soil is dry: usually every 1–2 days in summer and every 3–4 days in winter. Water at the base, not over the flowers." },
-    { icon: "☀️", title: "Light", detail: "Most flowering plants need 5–6 hours of direct sun a day to bloom well. Roses and hibiscus flower best in full morning sun." },
-    { icon: "✂️", title: "Deadheading", detail: "Pinch off faded flowers regularly so the plant keeps making new buds instead of seeds." },
-    { icon: "🌱", title: "Feeding", detail: "Feed every 2–3 weeks in the growing season with a bloom booster or diluted vermicompost tea." },
-    { icon: "🐛", title: "Pests", detail: "Check under the leaves for aphids and mealybugs. Spray neem oil (5 ml per litre of water) every 10–15 days to keep them away." },
+  fresh: [
+    { icon: '🧺', title: 'Unpack quickly', detail: 'Take fruits and vegetables out of the bag when they arrive so they can breathe. Remove any bruised pieces.' },
+    { icon: '❄️', title: 'Fridge or basket', detail: 'Leafy greens, beans and cut fruit go in the fridge. Potatoes, onions, garlic and bananas keep best in a cool, airy basket.' },
+    { icon: '💧', title: 'Wash before use', detail: 'Wash just before cooking or eating, not before storing: moisture makes them spoil faster.' },
   ],
-  "Fruit & Timber Saplings": [
-    { icon: "⛏️", title: "Planting", detail: "Dig a pit about 60 × 60 × 60 cm, mix the soil with 10–15 kg of well-rotted manure, and plant at the same depth as in the nursery bag. Keep the graft joint above the soil." },
-    { icon: "💧", title: "Watering", detail: "Water young saplings 2–3 times a week in the first year (daily in peak summer), then deeply once a week once established. Don't let water stand around the stem." },
-    { icon: "☀️", title: "Light", detail: "Plant in full sun. Fruit trees need 6–8 hours of direct sunlight a day to flower and fruit well." },
-    { icon: "✂️", title: "Pruning", detail: "Remove any shoots that sprout below the graft joint as soon as you see them. Shape the young tree with light pruning after the monsoon." },
-    { icon: "🌱", title: "Feeding", detail: "Add manure or compost at the start of the monsoon and again after it. Grafted fruit trees usually start fruiting in 2–4 years." },
+  chilled: [
+    { icon: '❄️', title: 'Refrigerate', detail: 'Put milk, curd, paneer, butter and cheese in the fridge as soon as they arrive (below 5 °C).' },
+    { icon: '🥚', title: 'Eggs', detail: 'Keep eggs in their tray inside the fridge, not in the door, and wash them only just before use.' },
+    { icon: '📅', title: 'Use by the date', detail: 'Use opened packs within 2–3 days and always before the date printed on the pack.' },
   ],
-  "Indoor & Air-Purifying Plants": [
-    { icon: "💧", title: "Watering", detail: "Water only when the top 3–5 cm of soil is dry: about once a week for most houseplants, every 2–3 weeks for succulents. Overwatering is the most common problem." },
-    { icon: "☀️", title: "Light", detail: "Bright, indirect light near a window is ideal. Keep them out of harsh afternoon sun through glass, which can scorch the leaves." },
-    { icon: "🌡️", title: "Temperature", detail: "Keep between 18–30°C, away from AC vents, heaters and cold draughts." },
-    { icon: "🧽", title: "Cleaning", detail: "Wipe the dust off the leaves every couple of weeks so the plant can breathe and keep cleaning the air." },
-    { icon: "🪴", title: "Repotting", detail: "Repot once a year in spring into a pot one size larger, with a drainage hole." },
+  bakery: [
+    { icon: '🍞', title: 'Keep it closed', detail: 'Keep bread and buns in their bag, tightly closed, at room temperature.' },
+    { icon: '📅', title: 'Eat fresh', detail: 'Bakery items are best within 2–3 days. Freeze bread you will not finish in time.' },
+    { icon: '👀', title: 'Check before eating', detail: 'Throw away anything that smells sour or shows spots of mould.' },
   ],
-  "Pots & Planters": [
-    { icon: "💦", title: "Drainage", detail: "Make sure the pot has a drainage hole. A layer of pebbles or broken clay pieces at the bottom stops the hole from blocking." },
-    { icon: "📏", title: "Picking a size", detail: "Choose a pot 3–5 cm wider than the plant's root ball. A pot that's too big holds extra water and can rot the roots." },
-    { icon: "🏺", title: "Clay pots", detail: "Terracotta breathes and dries quickly, which suits succulents and herbs. Soak a new clay pot in water for an hour before planting." },
-    { icon: "☀️", title: "Plastic pots", detail: "Keep plastic pots out of harsh all-day sun so they don't fade or turn brittle." },
-    { icon: "🧼", title: "Cleaning", detail: "Wash pots with mild soapy water before reusing them, and use a saucer indoors (empty it 30 minutes after watering)." },
+  frozen: [
+    { icon: '🧊', title: 'Freeze straight away', detail: 'Put frozen food in the freezer (−18 °C) as soon as it arrives.' },
+    { icon: '🔁', title: 'Do not refreeze', detail: 'Thaw only what you need, in the fridge, and never refreeze food that has fully thawed.' },
+    { icon: '🍳', title: 'Cook thoroughly', detail: 'Follow the cooking directions on the pack and make sure it is piping hot all the way through.' },
   ],
-  "Gardening Supplies": [
-    { icon: "🪴", title: "Potting mix", detail: "Use it as it comes for most plants. For succulents, mix one part sand or perlite with two parts potting mix." },
-    { icon: "🌾", title: "Manure & vermicompost", detail: "Mix 1–2 handfuls into the top soil of a medium pot once a month in the growing season, then water well." },
-    { icon: "🌱", title: "Fertiliser", detail: "Always follow the dose on the pack: too much fertiliser burns the roots. Apply it to moist soil, never to a dry plant." },
-    { icon: "🧤", title: "Tools", detail: "Clean and dry your tools after use and oil the blades now and then to stop rust. Wear gloves when handling fertiliser." },
-    { icon: "📦", title: "Storage", detail: "Keep bags sealed in a cool, dry place, away from children and pets." },
+  meat: [
+    { icon: '❄️', title: 'Chill at once', detail: 'Refrigerate fish and meat as soon as they arrive and cook within 1–2 days, or freeze them.' },
+    { icon: '🔪', title: 'Keep separate', detail: 'Keep raw meat and fish away from cooked and ready-to-eat food, and use a separate chopping board.' },
+    { icon: '🔥', title: 'Cook well', detail: 'Cook until the meat is no longer pink and the juices run clear. Wash hands and boards after handling.' },
+  ],
+  care: [
+    { icon: '🌡️', title: 'Store properly', detail: 'Keep in a cool, dry place out of direct sunlight, with the cap closed.' },
+    { icon: '👶', title: 'Out of reach', detail: 'Keep medicines and personal care products away from children.' },
+    { icon: '📖', title: 'Read the label', detail: 'Follow the directions on the pack and do a small patch test before using a new skin product.' },
+  ],
+  cleaning: [
+    { icon: '🧤', title: 'Handle safely', detail: 'Wear gloves for strong cleaners and never mix different cleaning products together.' },
+    { icon: '👶', title: 'Out of reach', detail: 'Store cleaners in their original bottles, closed, away from food, children and pets.' },
+    { icon: '🪟', title: 'Ventilate', detail: 'Open a window while using sprays, phenyl or toilet cleaners.' },
+  ],
+  goods: [
+    { icon: '📦', title: 'Check on delivery', detail: 'Open the package when it arrives and check the item. Contact us on WhatsApp if something is wrong.' },
+    { icon: '📖', title: 'Read the instructions', detail: 'Follow the instructions and safety notes that come with the product.' },
+    { icon: '🧽', title: 'Keep it clean', detail: 'Wipe with a soft, dry cloth and store in a dry place to make it last.' },
   ],
 };
 
+export const tipGroupFor = (category?: string | null): TipGroup =>
+  (category && GROUP[category]) || 'pantry';
+
 export const careTipsFor = (category?: string | null): CareTip[] =>
-  (category && CARE_TIPS[category]) || CARE_TIPS.default;
+  CARE_TIPS[tipGroupFor(category)];

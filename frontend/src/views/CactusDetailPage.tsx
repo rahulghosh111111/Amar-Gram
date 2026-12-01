@@ -22,6 +22,7 @@ import { categoryEmoji } from '../utils/categoryEmoji';
 import { careTipsFor } from '../utils/careTips';
 import { jsonFetch } from '../utils/http';
 import { ProductExtras } from '../components/cactus/ProductExtras';
+import { daysUntil, expiryState, formatDate, isAvailable, LOW_STOCK } from '../utils/grocery';
 
 
 // ── Countdown ─────────────────────────────────────────────────
@@ -131,7 +132,7 @@ export function CactusDetailPage() {
   const [adding,      setAdding]      = useState(false);
 
   const inCart = cactus ? isInCart(cactus.id) : false;
-  const soldOut = cactus ? cactus.inStock === false : false;
+  const soldOut = cactus ? !isAvailable(cactus) : false;
   // "Notify me" for sold-out products: null = not loaded / not logged in
   const [notifyOn,  setNotifyOn]  = useState<boolean | null>(null);
   const [notifying, setNotifying] = useState(false);
@@ -275,20 +276,29 @@ export function CactusDetailPage() {
   if (loadError || !cactus) {
     return (
       <div className="max-w-5xl mx-auto py-20 text-center">
-        <p className="text-4xl mb-4">🪴</p>
+        <p className="text-4xl mb-4">🧺</p>
         <p className="font-display text-2xl text-gray-700 dark:text-gray-300 mb-2">
           {loadError ?? 'Product not found'}
         </p>
         <button onClick={() => router.push('/home')}
           className="mt-4 px-6 py-3 bg-forest-600 text-white rounded-xl font-medium hover:bg-forest-700 transition-colors">
-          ← Back to Collection
+          ← Back to shop
         </button>
       </div>
     );
   }
 
-  // Care tips for this category (fallback to default)
+  // Storage tips for this category (fallback to default)
   const careTips = careTipsFor(cactus.categoryName);
+  const expiry   = expiryState(cactus.expiryDate);
+  const daysLeft = daysUntil(cactus.expiryDate);
+  const details  = [
+    cactus.packSize   && { label: 'Pack size',        value: cactus.packSize },
+    cactus.mfdDate    && { label: 'Manufactured (MFD)', value: formatDate(cactus.mfdDate) },
+    cactus.expiryDate && { label: 'Best before / Expiry', value: formatDate(cactus.expiryDate),
+                           note: expiry === 'expired' ? 'Expired' : expiry === 'soon' ? (daysLeft === 0 ? 'Expires today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`) : undefined },
+    cactus.sku        && { label: 'Product code (SKU)', value: cactus.sku },
+  ].filter(Boolean) as { label: string; value: string; note?: string }[];
 
   return (
     <div className="max-w-5xl mx-auto">
@@ -296,13 +306,13 @@ export function CactusDetailPage() {
       {/* Back */}
       <button onClick={() => router.back()}
         className="flex items-center gap-2 text-sm text-forest-600 dark:text-forest-400 font-medium mb-6 hover:underline">
-        ← Back to Collection
+        ← Back to shop
       </button>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 
         {/* ── Left: Gallery (5-thumbnail strip) ────────────── */}
-        <CactusGallery media={cactus.media} name={cactus.name} emoji={categoryEmoji(cactus.categoryName)} />
+        <CactusGallery media={cactus.media} name={cactus.name} emoji={categoryEmoji(cactus.categoryName, cactus.name)} />
 
         {/* ── Right: Info + actions + accordions ───────────── */}
         <div className="flex flex-col gap-4">
@@ -311,21 +321,46 @@ export function CactusDetailPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <Badge variant="success">{cactus.categoryName}</Badge>
             {auction && <Badge variant="danger" pulse>Live Auction</Badge>}
-            <span className="text-xs text-gray-400 dark:text-gray-500">ID #{cactus.id}</span>
+            {cactus.categoryNameBn && <span lang="bn" className="text-xs text-gray-500 dark:text-gray-400">{cactus.categoryNameBn}</span>}
           </div>
 
-          {/* Name */}
-          <h1 className="font-display text-4xl text-forest-600 dark:text-white leading-tight">
-            {cactus.name}
-          </h1>
+          {/* Name (English + Bengali) */}
+          <div>
+            <h1 className="font-display text-4xl text-forest-600 dark:text-white leading-tight">
+              {cactus.name}
+            </h1>
+            {cactus.nameBn && (
+              <p lang="bn" className="mt-1 text-2xl font-semibold text-gray-700 dark:text-gray-300">{cactus.nameBn}</p>
+            )}
+          </div>
 
           {/* Price */}
           <div className="flex items-baseline gap-2">
             <span className="font-display text-3xl text-terracotta-600 dark:text-terracotta-400">
               {formatPrice(Number(cactus.basePrice))}
             </span>
-            <span className="text-sm text-gray-400">base price</span>
+            <span className="text-sm text-gray-400">{cactus.packSize ? `per ${cactus.packSize}` : 'price'}</span>
           </div>
+
+          {/* Pack, dates and SKU from the inventory */}
+          {details.length > 0 && (
+            <dl className="grid grid-cols-2 gap-px rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-200 dark:bg-gray-700">
+              {details.map(d => (
+                <div key={d.label} className="bg-white dark:bg-gray-900 px-4 py-3">
+                  <dt className="text-[11px] uppercase tracking-wide text-gray-400">{d.label}</dt>
+                  <dd className="text-sm font-semibold text-gray-800 dark:text-gray-100 mt-0.5">
+                    {d.value}
+                    {d.note && (
+                      <span className={cn('ml-2 text-[11px] font-bold px-1.5 py-0.5 rounded',
+                        expiry === 'expired' ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300')}>
+                        {d.note}
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
 
           {/* ══════════════════════════════════════════════════
               PANEL A — LIVE AUCTION
@@ -466,7 +501,11 @@ export function CactusDetailPage() {
             <div className="border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col gap-4 bg-white dark:bg-gray-900">
               <div className="flex items-center gap-3">
                 <span className="inline-block flex-shrink-0 whitespace-nowrap text-xs font-bold uppercase tracking-wide bg-gray-900 dark:bg-gray-700 text-white px-3 py-1 rounded-full">Out of Stock</span>
-                <span className="text-sm text-gray-500 dark:text-gray-400">This one is sold out for now.</span>
+                <span className="text-sm text-gray-500 dark:text-gray-400">
+                  {expiry === 'expired' && cactus.inStock !== false && cactus.stockQty !== 0
+                    ? 'This batch has passed its expiry date. Fresh stock is on the way.'
+                    : 'This one is sold out for now.'}
+                </span>
               </div>
               {notifyOn ? (
                 <div className="flex flex-col gap-2">
@@ -491,7 +530,9 @@ export function CactusDetailPage() {
             <div className="border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col gap-4">
               <div className="flex items-center gap-2 text-sm text-forest-600 dark:text-forest-400 font-medium">
                 <span className="w-2 h-2 rounded-full bg-forest-500 inline-block" />
-                In stock — ships within 3 business days
+                {cactus.stockQty != null && cactus.stockQty <= LOW_STOCK
+                  ? <>In stock · <span className="text-amber-600 dark:text-amber-400">only {cactus.stockQty} left</span></>
+                  : 'In stock · home delivery'}
               </div>
 
               {!isLoggedIn && (
@@ -534,7 +575,7 @@ export function CactusDetailPage() {
               {/* Guarantees */}
               <div className="grid grid-cols-3 gap-2 pt-1 border-t border-gray-100 dark:border-gray-800">
                 {[
-                  { icon: '🌿', label: 'Live plant guarantee' },
+                  { icon: '✅', label: 'Quality checked'      },
                   { icon: '📦', label: 'Secure packaging'     },
                   { icon: '🚫', label: 'Non-refundable'       },
                 ].map(({ icon, label }) => (
@@ -551,7 +592,7 @@ export function CactusDetailPage() {
           <div className="flex items-start gap-2.5 rounded-xl border border-terracotta-200 dark:border-terracotta-900 bg-terracotta-50 dark:bg-terracotta-950/40 px-4 py-3">
             <span className="text-base leading-5">🚫</span>
             <p className="text-xs text-terracotta-800 dark:text-terracotta-200 leading-relaxed">
-              <strong>Non-refundable product.</strong> All Pushpayan products are non-refundable. You can cancel an order until it leaves the nursery.
+              <strong>Non-refundable product.</strong> All Amar Gram products are non-refundable. You can cancel an order until it leaves the shop.
             </p>
           </div>
 
@@ -569,7 +610,7 @@ export function CactusDetailPage() {
             </Accordion>
 
             {/* Care Tips accordion — open by default */}
-            <Accordion title="Care Tips" icon="🌱" defaultOpen={false}>
+            <Accordion title="Storage Tips" icon="🧺" defaultOpen={false}>
               <div className="flex flex-col gap-4 pb-2">
                 {careTips.map(({ icon, title, detail }) => (
                   <div key={title} className="flex gap-3">

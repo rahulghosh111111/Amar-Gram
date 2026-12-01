@@ -15,7 +15,7 @@ export interface StoreConfig {
   razorpayKeyId:    string | null;
   googleSignIn:     boolean;         // "Continue with Google" is set up
   googleStartUrl:   string | null;
-  deliveryCheck:    boolean;         // the 40 km check is on (nursery location set)
+  deliveryCheck:    boolean;         // the 40 km check is on (shop location set)
   deliveryRadiusKm: number;
   whatsappNumber:   string | null;   // digits with country code
 }

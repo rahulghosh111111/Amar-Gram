@@ -75,7 +75,7 @@ async function lookup(params) {
   if (env('GEOCODER_EMAIL')) url.searchParams.set('email', env('GEOCODER_EMAIL'));
 
   const res = await fetch(url, {
-    headers: { 'User-Agent': 'PushpayanNursery/1.0 (delivery radius check)', 'Accept-Language': 'en' },
+    headers: { 'User-Agent': 'AmarGramShop/1.0 (delivery radius check)', 'Accept-Language': 'en' },
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`Map lookup failed (${res.status})`);
@@ -134,7 +134,7 @@ export async function checkDelivery({ address, location }) {
   return {
     checked: true, ok, distanceKm, radiusKm, point, source,
     message: ok
-      ? `We deliver here: about ${distanceKm} km from Pushpayan Nursery.`
-      : `Sorry, delivery is not available here. We deliver only within ${radiusKm} km of Pushpayan Nursery, and this address is about ${distanceKm} km away.`,
+      ? `We deliver here: about ${distanceKm} km from Amar Gram.`
+      : `Sorry, delivery is not available here. We deliver only within ${radiusKm} km of Amar Gram, and this address is about ${distanceKm} km away.`,
   };
 }

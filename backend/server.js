@@ -1,4 +1,4 @@
-// server.js — Pushpayan Nursery backend (Express API)
+// server.js — Amar Gram backend (Express API)
 // Install deps:
 //   npm install express cors pg formidable dotenv bcryptjs jsonwebtoken cookie-parser @vercel/blob
 
@@ -18,7 +18,7 @@ import crypto            from 'crypto';
 import { put, del }      from '@vercel/blob';
 import { notifyPaymentDecision, notificationStatus } from './notify.js';
 import { registerAccountRoutes, userPayload } from './accounts.js';
-import { registerStockRoutes }   from './stock.js';
+import { registerStockRoutes, takeStock, returnStock, groceryFields } from './stock.js';
 import { registerFulfilmentRoutes, whatsappNumber, cancellableSql } from './fulfilment.js';
 import { checkDelivery, deliverySettings } from './geo.js';
 
@@ -56,7 +56,7 @@ const SHIPPING_COST_CENTS      = Math.round(SHIPPING_FEE * 100);
 // 'googlepay' = manual UPI transfer; the customer enters the UTR and an admin verifies it
 const PAYMENT_METHODS          = ['razorpay', 'googlepay'];
 const EMAIL_RE                 = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// Shop's UPI ID for manual UPI payments (e.g. pushpayan@okaxis). Shared with the
+// Shop's UPI ID for manual UPI payments (e.g. amargram@okaxis). Shared with the
 // website and the mobile app through GET /api/config, so it is set in ONE place.
 const UPI_ID = (() => {
   const v = (process.env.UPI_ID ?? '').trim();
@@ -76,8 +76,8 @@ const razorpayEnabled          = () => Boolean(RAZORPAY_KEY_ID && RAZORPAY_KEY_S
 
 // ── Small shared helpers ──
 const httpError         = (status, message) => Object.assign(new Error(message), { status });
-// Order numbers shown to customers: PN-000123 (PN = Pushpayan Nursery)
-const formatOrderNumber = id => `PN-${String(id).padStart(6, '0')}`;
+// Order numbers shown to customers: AG-000123 (AG = Amar Gram)
+const formatOrderNumber = id => `AG-${String(id).padStart(6, '0')}`;
 const centsToNumber     = c => Math.round(c) / 100;
 const toMoney           = c => (c / 100).toFixed(2);   // paise → "123.45" for NUMERIC columns
 
@@ -224,7 +224,7 @@ const adminOnly = [authenticate, requireAdmin];
 const featureDeps = { pool, authenticate, adminOnly, getRole, signToken, sendAuthCookie, formatOrderNumber,
                       httpError, IS_PROD, JWT_SECRET, webUrl: WEB_URL };
 registerAccountRoutes(app, featureDeps);
-registerStockRoutes(app, featureDeps);
+const stock  = registerStockRoutes(app, featureDeps);
 const fulfil = registerFulfilmentRoutes(app, featureDeps);
 
 // ════════════════════════════════════════════════════════════
@@ -393,7 +393,14 @@ app.get('/api/auth/my-orders', authenticate, async (req, res) => {
 // ════════════════════════════════════════════════════════════
 app.get('/api/categories', async (req, res) => {
   try {
-    const result = await pool.query('SELECT id, name, description FROM categories ORDER BY name ASC');
+    const result = await pool.query(
+      `SELECT cat.id, cat.name, cat.name_bn AS "nameBn", cat.description,
+              (SELECT COUNT(*)::int FROM cactus c WHERE c.category_id=cat.id AND NOT c.archived) AS "productCount"
+       FROM categories cat
+       -- hide a category whose only products are archived (kept just for old orders)
+       WHERE NOT EXISTS (SELECT 1 FROM cactus c WHERE c.category_id=cat.id AND c.archived)
+          OR EXISTS (SELECT 1 FROM cactus c WHERE c.category_id=cat.id AND NOT c.archived)
+       ORDER BY cat.name ASC`);
     res.json(result.rows);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -410,19 +417,29 @@ app.get('/api/cactus', async (req, res) => {
     const offset     = (page - 1) * limit;
     const categoryId = req.query.categoryId ? parseInt(req.query.categoryId) : null;
     const search     = (req.query.search ?? '').trim();
+    const sort       = String(req.query.sort ?? '');
 
-    const whereParts = [];
+    // Archived products (old items kept only for order history) never show in the shop
+    const whereParts = ['NOT c.archived'];
     const params     = [];
     if (categoryId) { params.push(categoryId); whereParts.push(`c.category_id=$${params.length}`); }
-    if (search)     { params.push(`%${search}%`); whereParts.push(`(c.name ILIKE $${params.length} OR c.description ILIKE $${params.length})`); }
+    if (search)     { params.push(`%${search}%`); whereParts.push(`(c.name ILIKE $${params.length} OR c.name_bn ILIKE $${params.length} OR c.sku ILIKE $${params.length} OR c.description ILIKE $${params.length})`); }
 
-    const where       = whereParts.length ? `WHERE ${whereParts.join(' AND ')}` : '';
+    const where       = `WHERE ${whereParts.join(' AND ')}`;
+    const orderBy     = {
+      'price-asc':  'c.base_price ASC, c.id ASC',
+      'price-desc': 'c.base_price DESC, c.id ASC',
+      'name':       'c.name ASC, c.id ASC',
+      'newest':     'c.id DESC',
+    }[sort] ?? 'c.sku ASC NULLS LAST, c.id ASC';   // default: the inventory sheet's order (by SKU)
     const countParams = [...params];
     params.push(limit, offset);
 
     const dataSql = `
-      SELECT c.id, c.name, c.description,
+      SELECT c.id, c.name, c.name_bn AS "nameBn", c.description,
              c.base_price::float AS "basePrice",
+             c.pack_size AS "packSize", c.stock_qty AS "stockQty", c.sku,
+             to_char(c.expiry_date, 'YYYY-MM-DD') AS "expiryDate",
              cat.name AS "categoryName", cat.id AS "categoryId",
              COALESCE(c.rating,0)::float AS "rating",
              COALESCE(c.rating_count,0)::int AS "ratingCount",
@@ -431,12 +448,12 @@ app.get('/api/cactus', async (req, res) => {
              CASE WHEN EXISTS (SELECT 1 FROM auction a WHERE a.cactus_id=c.id AND a.is_active=true AND a.ends_at>NOW())
                THEN true ELSE false END AS "hasAuction"
       FROM cactus c LEFT JOIN categories cat ON cat.id=c.category_id
-      ${where} ORDER BY c.id DESC
+      ${where} ORDER BY ${orderBy}
       LIMIT $${params.length-1} OFFSET $${params.length}`;
 
     const [data, count] = await Promise.all([
       pool.query(dataSql, params),
-      pool.query(`SELECT COUNT(*)::int AS count FROM cactus c ${where}`, countParams),
+      pool.query(`SELECT COUNT(*)::int AS count FROM cactus c LEFT JOIN categories cat ON cat.id=c.category_id ${where}`, countParams),
     ]);
 
     res.json({ items: data.rows, totalCount: count.rows[0].count,
@@ -455,8 +472,12 @@ app.get('/api/cactus/:id', async (req, res) => {
   if (isNaN(id)) return res.status(400).json({ error: 'Invalid ID' });
   try {
     const cactusRes = await pool.query(
-      `SELECT c.id, c.name, c.description, c.base_price::float AS "basePrice",
+      `SELECT c.id, c.name, c.name_bn AS "nameBn", c.description, c.base_price::float AS "basePrice",
               c.category_id AS "categoryId", c.created_at AS "createdAt",
+              c.pack_size AS "packSize", c.stock_qty AS "stockQty", c.sku, c.archived,
+              to_char(c.mfd_date, 'YYYY-MM-DD') AS "mfdDate",
+              to_char(c.expiry_date, 'YYYY-MM-DD') AS "expiryDate",
+              cat.name_bn AS "categoryNameBn",
               COALESCE(c.rating,0)::float AS "rating",
               COALESCE(c.rating_count,0)::int AS "ratingCount",
               c.in_stock AS "inStock",
@@ -510,9 +531,11 @@ app.post('/api/cactus', adminOnly, async (req, res) => {
     const bidIncrement = parseFloat(str(fields.bidIncrement) || '2.5');
     const auctionHours = parseFloat(str(fields.auctionHours) || '48');
     const videoUrl     = str(fields.videoUrl)?.trim();
+    const extra        = groceryFields(fields);
 
     if (!name || isNaN(categoryId) || isNaN(basePrice))
       return res.status(400).json({ error: 'name, categoryId and basePrice are required' });
+    if (extra.error) return res.status(400).json({ error: extra.error });
 
     const imageFiles = Array.isArray(files.images)
       ? files.images
@@ -526,8 +549,11 @@ app.post('/api/cactus', adminOnly, async (req, res) => {
       await client.query('BEGIN');
 
       const { rows } = await client.query(
-        `INSERT INTO cactus (name, description, category_id, base_price) VALUES ($1,$2,$3,$4) RETURNING id`,
-        [name, description || null, categoryId, basePrice],
+        `INSERT INTO cactus (name, description, category_id, base_price,
+                             name_bn, pack_size, stock_qty, mfd_date, expiry_date, sku, in_stock)
+         VALUES ($1,$2,$3,$4, $5,$6,$7::int,$8,$9,$10, COALESCE($7::int > 0, true)) RETURNING id`,
+        [name, description || null, categoryId, basePrice,
+         extra.nameBn, extra.packSize, extra.stockQty, extra.mfdDate, extra.expiryDate, extra.sku],
       );
       const cactusId = rows[0].id;
 
@@ -570,7 +596,7 @@ app.post('/api/cactus', adminOnly, async (req, res) => {
       // Clean up any blobs that were already uploaded
       await Promise.all(uploadedUrls.map(deleteFromBlob));
       console.error('POST /api/cactus:', dbErr.message);
-      res.status(500).json({ error: dbErr.message });
+      res.status(dbErr.code === '23505' ? 409 : 500).json({ error: dbErr.code === '23505' ? 'Another product already uses this SKU.' : dbErr.message });
     } finally {
       client.release();
     }
@@ -600,9 +626,11 @@ app.put('/api/cactus/:id', adminOnly, async (req, res) => {
     const description = str(fields.description)?.trim();
     const categoryId  = parseInt(str(fields.categoryId));
     const basePrice   = parseFloat(str(fields.basePrice));
+    const extra       = groceryFields(fields);
 
     if (!name || isNaN(categoryId) || isNaN(basePrice))
       return res.status(400).json({ error: 'name, categoryId and basePrice are required' });
+    if (extra.error) return res.status(400).json({ error: extra.error });
 
     // If replaceImages=true the admin wants to swap ALL images; otherwise append
     const replaceImages = str(fields.replaceImages) === 'true';
@@ -613,14 +641,25 @@ app.put('/api/cactus/:id', adminOnly, async (req, res) => {
 
     const client = await pool.connect();
     const uploadedUrls = [];
+    let restocked = false;
     try {
       await client.query('BEGIN');
 
-      const result = await client.query(
-        `UPDATE cactus SET name=$1, description=$2, category_id=$3, base_price=$4, updated_at=NOW() WHERE id=$5`,
-        [name, description || null, categoryId, basePrice, id],
+      const { rows: [before] } = await client.query('SELECT in_stock, stock_qty FROM cactus WHERE id=$1 FOR UPDATE', [id]);
+      if (!before) throw new Error(`Product ${id} not found`);
+      // Stock 0 → out of stock. New stock for a sold-out product → back in stock (and "Notify me" emails go out)
+      const inStock = extra.stockQty == null ? before.in_stock
+        : extra.stockQty === 0 ? false
+        : before.in_stock || before.stock_qty === 0 || before.stock_qty == null;
+      restocked = inStock && !before.in_stock;
+
+      await client.query(
+        `UPDATE cactus SET name=$1, description=$2, category_id=$3, base_price=$4,
+                name_bn=$6, pack_size=$7, stock_qty=$8, mfd_date=$9, expiry_date=$10, sku=$11, in_stock=$12,
+                updated_at=NOW() WHERE id=$5`,
+        [name, description || null, categoryId, basePrice, id,
+         extra.nameBn, extra.packSize, extra.stockQty, extra.mfdDate, extra.expiryDate, extra.sku, inStock],
       );
-      if (!result.rowCount) throw new Error(`Cactus ${id} not found`);
 
       if (imageFiles.length > 0) {
         let oldUrls = [];
@@ -659,13 +698,14 @@ app.put('/api/cactus/:id', adminOnly, async (req, res) => {
         await client.query('COMMIT');
       }
 
-      console.log(`✅ Cactus #${id} updated — ${uploadedUrls.length} new blob image(s)`);
-      res.json({ message: 'Updated successfully' });
+      console.log(`✅ Product #${id} updated — ${uploadedUrls.length} new image(s)`);
+      const notified = restocked ? await stock.sendRestockAlerts(id).catch(() => 0) : 0;
+      res.json({ message: 'Updated successfully', notified });
     } catch (dbErr) {
       await client.query('ROLLBACK');
       await Promise.all(uploadedUrls.map(deleteFromBlob));
       console.error('PUT /api/cactus:', dbErr.message);
-      res.status(500).json({ error: dbErr.message });
+      res.status(dbErr.code === '23505' ? 409 : 500).json({ error: dbErr.code === '23505' ? 'Another product already uses this SKU.' : dbErr.message });
     } finally {
       client.release();
     }
@@ -686,6 +726,18 @@ app.delete('/api/cactus/:id', adminOnly, async (req, res) => {
       `SELECT url FROM media WHERE cactus_id=$1 AND type='Image'`, [id],
     );
     const imageUrls = mediaRes.rows.map(r => r.url);
+
+    // A product that is part of a customer's order can't be removed (the order
+    // history needs it), so it is archived instead: it disappears from the shop.
+    const { rowCount: ordered } = await client.query('SELECT 1 FROM order_items WHERE cactus_id=$1 LIMIT 1', [id]);
+    if (ordered) {
+      const r = await client.query('UPDATE cactus SET archived=true, in_stock=false, updated_at=NOW() WHERE id=$1', [id]);
+      if (!r.rowCount) throw new Error('Not found');
+      await client.query('DELETE FROM cart_items WHERE cactus_id=$1', [id]);
+      await client.query('COMMIT');
+      console.log(`🗄️  Product #${id} archived (it appears in past orders)`);
+      return res.json({ message: 'This product is in past orders, so it was hidden from the shop instead of deleted.', archived: true });
+    }
 
     await client.query(`DELETE FROM bid     WHERE auction_id IN (SELECT id FROM auction WHERE cactus_id=$1)`, [id]);
     await client.query(`DELETE FROM auction WHERE cactus_id=$1`, [id]);
@@ -866,6 +918,7 @@ app.get('/api/cart', authenticate, async (req, res) => {
     const { rows } = await pool.query(
       `SELECT ci.id, ci.quantity, c.id AS "cactusId", c.name, c.description,
               c.base_price::float AS "price", cat.name AS "categoryName", c.in_stock AS "inStock",
+              c.name_bn AS "nameBn", c.pack_size AS "packSize", c.stock_qty AS "stockQty",
               (SELECT url FROM media WHERE cactus_id=c.id AND type='Image' ORDER BY sort_order ASC NULLS LAST LIMIT 1) AS "thumbnailUrl"
        FROM cart_items ci JOIN cactus c ON c.id=ci.cactus_id JOIN categories cat ON cat.id=c.category_id
        WHERE ci.user_id=$1 ORDER BY ci.added_at DESC`,
@@ -884,9 +937,9 @@ app.post('/api/cart', authenticate, async (req, res) => {
   const { cactusId, quantity = 1 } = req.body ?? {};
   if (!cactusId) return res.status(400).json({ error: 'cactusId is required' });
   try {
-    const { rows: [product] } = await pool.query('SELECT name, in_stock FROM cactus WHERE id=$1', [cactusId]);
-    if (!product) return res.status(404).json({ error: 'Product not found' });
-    if (!product.in_stock) return res.status(409).json({ error: `${product.name} is out of stock. Tap “Notify me” to hear when it is back.` });
+    const { rows: [product] } = await pool.query('SELECT name, in_stock, stock_qty, archived FROM cactus WHERE id=$1', [cactusId]);
+    if (!product || product.archived) return res.status(404).json({ error: 'Product not found' });
+    if (!product.in_stock || product.stock_qty === 0) return res.status(409).json({ error: `${product.name} is out of stock. Tap “Notify me” to hear when it is back.` });
     const { rows } = await pool.query(
       `INSERT INTO cart_items (user_id, cactus_id, quantity) VALUES ($1,$2,$3)
        ON CONFLICT (user_id, cactus_id) DO UPDATE SET quantity=cart_items.quantity+EXCLUDED.quantity, added_at=NOW()
@@ -979,7 +1032,7 @@ function checkoutParams(order) {
     razorpayOrderId: order.razorpay_order_id,
     amount:          Math.round(parseFloat(order.total) * 100), // paise
     currency:        CURRENCY,
-    name:            'Pushpayan Nursery',
+    name:            'Amar Gram',
     description:     `Order ${formatOrderNumber(order.id)}`,
     prefill: {
       name:    `${order.first_name} ${order.last_name}`.trim(),
@@ -1092,7 +1145,7 @@ app.post('/api/orders', authenticate, async (req, res) => {
   if (paymentMethod === 'razorpay' && !razorpayEnabled())
     return res.status(503).json({ error: 'Online payments are not set up yet. Please try again later.' });
 
-  // We deliver only within DELIVERY_RADIUS_KM (40 km) of the nursery
+  // We deliver only within DELIVERY_RADIUS_KM (40 km) of the shop
   const area = await checkDelivery({ address, location });
   if (!area.ok) return res.status(400).json({ error: area.message, code: 'OUTSIDE_DELIVERY_AREA', distanceKm: area.distanceKm, radiusKm: area.radiusKm });
 
@@ -1108,14 +1161,18 @@ app.post('/api/orders', authenticate, async (req, res) => {
 
     const ids = [...qtyById.keys()];
     const { rows: priced } = await client.query(
-      'SELECT id, name, base_price, in_stock FROM cactus WHERE id = ANY($1::int[])',
+      `SELECT id, name, base_price, in_stock, stock_qty, archived, COALESCE(expiry_date < CURRENT_DATE, false) AS expired
+       FROM cactus WHERE id = ANY($1::int[]) FOR UPDATE`,
       [ids],
     );
-    if (priced.length !== ids.length)
-      throw httpError(400, 'One or more items in your cart no longer exist');
-    const soldOut = priced.filter(r => !r.in_stock).map(r => r.name);
+    if (priced.length !== ids.length || priced.some(r => r.archived))
+      throw httpError(400, 'One or more items in your cart are no longer sold');
+    const soldOut = priced.filter(r => !r.in_stock || r.stock_qty === 0 || r.expired).map(r => r.name);
     if (soldOut.length)
       throw httpError(409, `Out of stock: ${soldOut.join(', ')}. Please remove ${soldOut.length > 1 ? 'them' : 'it'} from your cart.`);
+    const short = priced.filter(r => r.stock_qty != null && r.stock_qty < qtyById.get(r.id));
+    if (short.length)
+      throw httpError(409, `Not enough stock: ${short.map(r => `${r.name} (only ${r.stock_qty} left)`).join(', ')}. Please lower the quantity in your cart.`);
 
     // Work in whole paise to avoid floating-point rounding errors
     const priceCents    = new Map(priced.map(r => [r.id, Math.round(parseFloat(r.base_price) * 100)]));
@@ -1152,6 +1209,7 @@ app.post('/api/orders', authenticate, async (req, res) => {
         [orderId, id, qtyById.get(id), toMoney(priceCents.get(id))],
       );
     }
+    await takeStock(client, orderId);
 
     // Ask Razorpay to open a payment order for the amount WE calculated.
     // If Razorpay is unreachable, the whole order is rolled back.
@@ -1411,6 +1469,7 @@ app.post('/api/admin/verify-payment', adminOnly, async (req, res) => {
       `UPDATE orders SET payment_status=$2, status=$3, rejection_note=$4 WHERE id=$1`,
       [order.id, approved ? 'paid' : 'rejected', approved ? 'confirmed' : 'payment_failed', approved ? null : note],
     );
+    if (!approved) await returnStock(client, order.id);
     await client.query(
       'INSERT INTO payment_audit (order_id, admin_id, action, note) VALUES ($1,$2,$3,$4)',
       [order.id, req.userId, action, note || null],
@@ -1437,7 +1496,7 @@ app.post('/api/admin/verify-payment', adminOnly, async (req, res) => {
 //  START
 // ════════════════════════════════════════════════════════════
 app.listen(PORT, () => {
-  console.log(`🌸 Pushpayan API  →  http://localhost:${PORT}   (website: http://localhost:${WEB_PORT})`);
+  console.log(`🧺 Amar Gram API  →  http://localhost:${PORT}   (website: http://localhost:${WEB_PORT})`);
   console.log(`📁 Static files    →  ${PUBLIC_DIR}`);
   console.log(`☁️  Vercel Blob     →  ${process.env.BLOB_READ_WRITE_TOKEN ? 'ENABLED ✅' : 'NOT SET — using local fallback ⚠️'}`);
   console.log(`🔑 JWT secret set  →  ${process.env.JWT_SECRET ? 'YES ✅' : 'default dev secret (never use in production!)'}`);

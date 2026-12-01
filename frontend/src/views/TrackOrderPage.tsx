@@ -3,9 +3,9 @@
 // src/views/TrackOrderPage.tsx
 // Order tracking for the customer who placed the order (the server answers
 // 404 to anyone else). Shows the 6-stage timeline, the delivery date the
-// nursery set, the delivery person's name and mobile, a WhatsApp help button
-// and, once delivered, care tips for the plants in the order.
-// Updates live when the nursery or the delivery person changes something.
+// shop set, the delivery person's name and mobile, a WhatsApp help button
+// and, once delivered, storage tips for the groceries in the order.
+// Updates live when the shop or the delivery person changes something.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -14,7 +14,7 @@ import { useAuthModal } from '../context/AuthModalContext';
 import { useOrderEvents } from '../context/LiveContext';
 import { jsonFetch, ApiError, formatDay, formatDateTime } from '../utils/http';
 import { formatPrice } from '../utils/money';
-import { careTipsFor } from '../utils/careTips';
+import { CARE_TIPS, TIP_GROUP_LABEL, tipGroupFor } from '../utils/careTips';
 import { categoryEmoji } from '../utils/categoryEmoji';
 import { ORDER_STATUS } from '../utils/orderStatus';
 import { cn } from '../utils/cn';
@@ -116,7 +116,7 @@ export function TrackOrderPage() {
     }
   };
   const status = ORDER_STATUS[data.status];
-  const categories = [...new Set(data.items.map(i => i.categoryName ?? 'default'))];
+  const tipGroups = [...new Set(data.items.map(i => tipGroupFor(i.categoryName)))];
   const itemCount = data.items.reduce((n, i) => n + i.quantity, 0);
 
   return (
@@ -241,7 +241,7 @@ export function TrackOrderPage() {
           {/* WhatsApp help */}
           <div className={card}>
             <p className="font-semibold text-gray-900 dark:text-white mb-1">Need help with this order?</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">Chat with Pushpayan Nursery. Your order ID {data.orderNumber} is filled in for you.</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">Chat with Amar Gram. Your order ID {data.orderNumber} is filled in for you.</p>
             {data.whatsappUrl ? (
               <a href={data.whatsappUrl} target="_blank" rel="noopener noreferrer"
                 className="w-full py-3 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white font-bold flex items-center justify-center gap-2 transition-colors">
@@ -249,7 +249,7 @@ export function TrackOrderPage() {
                 Chat on WhatsApp
               </a>
             ) : (
-              <p className="text-xs text-gray-400">WhatsApp support isn&apos;t set up yet. Email support@pushpayan.com instead.</p>
+              <p className="text-xs text-gray-400">WhatsApp support isn&apos;t set up yet. Email support@amargram.com instead.</p>
             )}
           </div>
 
@@ -260,7 +260,7 @@ export function TrackOrderPage() {
               {data.items.map(item => (
                 <div key={item.cactusId} className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-lg bg-forest-50 dark:bg-forest-950 flex-shrink-0 overflow-hidden flex items-center justify-center">
-                    {item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" className="w-full h-full object-cover" /> : <span>{categoryEmoji(item.categoryName ?? '')}</span>}
+                    {item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" className="w-full h-full object-cover" /> : <span>{categoryEmoji(item.categoryName ?? '', item.name)}</span>}
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">{item.name}</p>
@@ -274,21 +274,21 @@ export function TrackOrderPage() {
         </div>
       </div>
 
-      {/* ── Stage 6: Plant care tips ── */}
+      {/* ── Stage 6: Storage tips ── */}
       <div className={cn(card, 'mt-5')}>
         <div className="flex items-center gap-2 mb-1">
-          <span className="text-xl">🌱</span>
-          <h2 className="font-semibold text-gray-900 dark:text-white">Plant Care Tips</h2>
+          <span className="text-xl">🧺</span>
+          <h2 className="font-semibold text-gray-900 dark:text-white">Storage Tips</h2>
         </div>
         {!delivered ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400">Your care guide unlocks here when your order is delivered.</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Tips for storing your groceries appear here when your order is delivered.</p>
         ) : (
           <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-5">
-            {categories.map(cat => (
-              <div key={cat} className="rounded-xl bg-sage dark:bg-gray-800/60 p-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-forest-600 dark:text-forest-300 mb-3">{cat === 'default' ? 'General care' : cat}</p>
+            {tipGroups.map(group => (
+              <div key={group} className="rounded-xl bg-sage dark:bg-gray-800/60 p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-forest-600 dark:text-forest-300 mb-3">{TIP_GROUP_LABEL[group]}</p>
                 <div className="flex flex-col gap-3">
-                  {careTipsFor(cat === 'default' ? null : cat).map(t => (
+                  {CARE_TIPS[group].map(t => (
                     <div key={t.title} className="flex gap-3">
                       <span className="text-lg flex-shrink-0">{t.icon}</span>
                       <div>

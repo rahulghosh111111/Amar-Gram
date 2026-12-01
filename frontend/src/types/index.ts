@@ -1,9 +1,20 @@
 // src/types/index.ts
 
 export interface Category {
-  id:          number;
-  name:        string;
-  description: string | null;
+  id:            number;
+  name:          string;
+  nameBn?:       string | null;   // Bengali name
+  description:   string | null;
+  productCount?: number;
+}
+
+/** Grocery fields from the inventory sheet (all optional: products added by hand may leave them empty) */
+export interface GroceryFields {
+  nameBn?:     string | null;   // Bengali product name
+  packSize?:   string | null;   // "1 kg", "500 ml", "1 pc"
+  stockQty?:   number | null;   // units on the shelf; null = not counted
+  sku?:        string | null;   // "MART-00001"
+  expiryDate?: string | null;   // YYYY-MM-DD
 }
 
 export interface MediaItem {
@@ -25,7 +36,7 @@ export interface AuctionInfo {
 }
 
 // List item returned by GET /api/cactus (paginated list)
-export interface CactusListItem {
+export interface CactusListItem extends GroceryFields {
   id:           number;
   name:         string;
   description:  string | null;
@@ -40,7 +51,10 @@ export interface CactusListItem {
 }
 
 // Full detail returned by GET /api/cactus/:id
-export interface CactusDetail {
+export interface CactusDetail extends GroceryFields {
+  mfdDate?:        string | null;   // YYYY-MM-DD
+  categoryNameBn?: string | null;
+  archived?:       boolean;
   id:           number;
   name:         string;
   description:  string | null;

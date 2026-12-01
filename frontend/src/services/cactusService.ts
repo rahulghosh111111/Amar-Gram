@@ -24,6 +24,8 @@ http.interceptors.response.use(
   },
 );
 
+export type ProductSort = 'category' | 'name' | 'price-asc' | 'price-desc' | 'newest';
+
 // ── Service ───────────────────────────────────────────────────
 export const cactusService = {
 
@@ -36,6 +38,7 @@ export const cactusService = {
     pageSize    = 12,
     categoryId?: number,
     search?:     string,
+    sort?:       ProductSort,
   ): Promise<PagedResult<CactusListItem>> {
     const params: Record<string, string | number> = {
       page,
@@ -43,6 +46,7 @@ export const cactusService = {
     };
     if (categoryId)      params.categoryId = categoryId;
     if (search?.trim())  params.search     = search.trim();
+    if (sort)            params.sort       = sort;
 
     return http
       .get<PagedResult<CactusListItem>>('/api/cactus', { params })

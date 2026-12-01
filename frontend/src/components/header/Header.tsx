@@ -10,17 +10,17 @@ interface HeaderProps {
 }
 
 const BREADCRUMBS: Record<string, { root: string; page: string }> = {
-  '/home':       { root: 'Pushpayan', page: 'Shop' },
-  '/product':    { root: 'Pushpayan', page: 'Product Details' },
-  '/categories': { root: 'Pushpayan', page: 'Categories' },
-  '/auctions':   { root: 'Pushpayan', page: 'Live Auctions' },
-  '/my-bids':    { root: 'Pushpayan', page: 'My Bids' },
-  '/admin':      { root: 'Pushpayan', page: 'Admin Dashboard' },
+  '/home':       { root: 'Amar Gram', page: 'Shop' },
+  '/product':    { root: 'Amar Gram', page: 'Product Details' },
+  '/categories': { root: 'Amar Gram', page: 'Categories' },
+  '/auctions':   { root: 'Amar Gram', page: 'Live Auctions' },
+  '/my-bids':    { root: 'Amar Gram', page: 'My Bids' },
+  '/admin':      { root: 'Amar Gram', page: 'Admin Dashboard' },
   '/track':      { root: 'My Orders', page: 'Track Order' },
-  '/deliveries': { root: 'Pushpayan', page: 'My Deliveries' },
-  '/checkout':   { root: 'Pushpayan', page: 'Checkout' },
-  '/my-cart':    { root: 'Pushpayan', page: 'My Cart' },
-  '/profile':    { root: 'Pushpayan', page: 'My Profile' },
+  '/deliveries': { root: 'Amar Gram', page: 'My Deliveries' },
+  '/checkout':   { root: 'Amar Gram', page: 'Checkout' },
+  '/my-cart':    { root: 'Amar Gram', page: 'My Cart' },
+  '/profile':    { root: 'Amar Gram', page: 'My Profile' },
 };
 
 // The top navigation bar, in the brand's Deep Forest Green.
@@ -31,7 +31,7 @@ export function Header({ onMenuClick, theme, onToggleTheme }: HeaderProps) {
   const matched  = Object.keys(BREADCRUMBS).find((k) => pathname.startsWith(k));
   const crumb    = matched
     ? BREADCRUMBS[matched]
-    : { root: 'Pushpayan', page: 'Page' };
+    : { root: 'Amar Gram', page: 'Page' };
 
   const isDark = theme === 'dark';
 
@@ -72,7 +72,7 @@ export function Header({ onMenuClick, theme, onToggleTheme }: HeaderProps) {
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
           </svg>
-          Search plants...
+          Search groceries...
         </div>
 
         {/* Dark/Light toggle */}
@@ -92,7 +92,7 @@ export function Header({ onMenuClick, theme, onToggleTheme }: HeaderProps) {
               ${isDark ? 'translate-x-6' : 'translate-x-0'}
             `}
           >
-            {isDark ? '🥭' : '🌸'}{/* night = fruit, day = flower */}
+            {isDark ? '🌙' : '☀️'}
           </span>
         </button>
       </div>

@@ -41,14 +41,14 @@ export function MainLayout({ children }: { children: ReactNode }) {
         </main>
         <footer className="border-t border-gray-200 dark:border-gray-800 px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-400">
           <span className="flex items-center gap-2 font-display text-base text-forest-600 dark:text-gray-300">
-            <BrandMark size={28} /> Pushpayan Nursery
+            <BrandMark size={28} /> Amar Gram <span lang="bn" className="text-sm text-gray-400">· আমার গ্রাম</span>
           </span>
           <div className="flex gap-4">
             {['About','FAQ','Shipping','Contact','Privacy'].map((l) => (
               <a key={l} className="hover:text-forest-600 transition-colors cursor-pointer">{l}</a>
             ))}
           </div>
-          <span>© {new Date().getFullYear()} Pushpayan Nursery</span>
+          <span>© {new Date().getFullYear()} Amar Gram</span>
         </footer>
       </div>
     </div>
