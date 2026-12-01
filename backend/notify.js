@@ -225,3 +225,29 @@ ${itemsTable(items)}
 <p style="margin:20px 0 0">${button(adminUrl, 'Open admin orders')}</p>`);
   await sendEmail(recipients, `✖ Order ${num} cancelled by the customer`, text, html);
 }
+
+// ── Sellers (marketplace) ─────────────────────────────────────────────────────
+export async function notifyAdminsNewSeller(recipients, seller, adminUrl) {
+  if (!recipients?.length) return;
+  const text = `New seller application: ${seller.shop_name} (${seller.owner_name}, ${seller.city}). Review it: ${adminUrl}`;
+  const html = layout('New seller application', `
+<p style="font-size:15px;margin:0 0 6px"><strong>${escapeHtml(seller.shop_name)}</strong> wants to sell on Amar Gram.</p>
+<p style="font-size:13px;color:#6b7280;margin:0 0 14px">${escapeHtml(seller.owner_name)} · ${escapeHtml(seller.city)}, ${escapeHtml(seller.state)} · ${escapeHtml(seller.phone)}</p>
+<p style="margin:20px 0 0">${button(adminUrl, 'Review the application')}</p>`);
+  await sendEmail(recipients, `🏪 New seller application: ${seller.shop_name}`, text, html);
+}
+
+export async function notifySellerDecision(seller, status, note, dashboardUrl) {
+  const approved = status === 'approved';
+  const title = approved ? 'Your shop is approved 🎉'
+    : status === 'suspended' ? 'Your seller account is paused' : 'Your seller application needs changes';
+  const body = approved
+    ? 'You can now add your products from the Seller Dashboard. Each product is checked by our team before it appears in the shop.'
+    : `Reason: ${note || 'not given'}. ${status === 'suspended' ? 'Your products are hidden until this is resolved.' : 'Please correct your details and send the application again.'}`;
+  const text = `Hi ${seller.owner_name}, ${title}. ${body} ${dashboardUrl}`;
+  const html = layout(title, `
+<p style="font-size:15px;margin:0 0 6px">Hi ${escapeHtml(seller.owner_name)},</p>
+<p style="font-size:15px;margin:0 0 14px">${escapeHtml(body)}</p>
+<p style="margin:20px 0 0">${button(dashboardUrl, approved ? 'Open Seller Dashboard' : 'Open my application')}</p>`);
+  await sendEmail(seller.email, `${title} · ${seller.shop_name}`, text, html);
+}

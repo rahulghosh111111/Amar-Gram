@@ -36,14 +36,20 @@ export interface AuctionInfo {
 }
 
 // List item returned by GET /api/cactus (paginated list)
-export interface CactusListItem extends GroceryFields {
+/** Products from other shops (marketplace). sellerId null = Amar Gram's own product. */
+export interface SellerInfo {
+  sellerId?:   number | null;
+  sellerName?: string | null;
+}
+
+export interface CactusListItem extends GroceryFields, SellerInfo {
   id:           number;
   name:         string;
   description:  string | null;
   categoryName: string;
   categoryId:   number;
   basePrice:    number;
-  hasAuction:   boolean;   // true = active auction exists
+  sponsored?:   boolean;   // a seller paid to show it first (ad)
   inStock:      boolean;   // false = admin marked it Out of Stock
   thumbnailUrl: string | null;
   rating:       number;    // 0–5, default 0
@@ -51,7 +57,11 @@ export interface CactusListItem extends GroceryFields {
 }
 
 // Full detail returned by GET /api/cactus/:id
-export interface CactusDetail extends GroceryFields {
+export interface CactusDetail extends GroceryFields, SellerInfo {
+  sellerCity?:   string | null;
+  sellerState?:  string | null;
+  reviewStatus?: 'pending' | 'approved' | 'rejected';
+  reviewNote?:   string | null;
   mfdDate?:        string | null;   // YYYY-MM-DD
   categoryNameBn?: string | null;
   archived?:       boolean;

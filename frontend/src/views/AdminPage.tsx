@@ -4,7 +4,7 @@
 // Complete admin page with:
 //  1. DB-connected stat widgets + revenue chart
 //  2. Full inventory table with add/edit/delete
-//  3. Add Product modal (name, photos, category, description, price, auction toggle)
+//  3. Add Product modal (name, photos, category, description, price, grocery fields)
 //  4. Payment Verification section (Google Pay orders awaiting approval)
 //  5. Orders (counts, stage, delivery date, delivery person) — live
 //  6. Delivery staff, and In Stock / Out of Stock with "Notify" for products
@@ -24,20 +24,20 @@ import { jsonFetch } from '../utils/http';
 import { cactusService } from '../services/cactusService';
 import { expiryState, formatDate, LOW_STOCK, EXPIRY_SOON_DAYS } from '../utils/grocery';
 import { OrdersPanel, DeliveryStaffPanel, type DeliveryPerson } from '../components/admin/FulfilmentPanels';
+import { SellersPanel } from '../components/admin/SellersPanel';
 
 // ── Types ─────────────────────────────────────────────────────
 type ModalMode = 'add' | 'edit' | null;
 
 interface CactusForm {
   name: string; description: string; categoryId: string;
-  basePrice: string; forAuction: boolean; startPrice: string;
-  bidIncrement: string; auctionHours: string; videoUrl: string;
+  basePrice: string; videoUrl: string;
   // grocery fields (inventory sheet)
   nameBn: string; packSize: string; stockQty: string; mfdDate: string; expiryDate: string; sku: string;
 }
 const EMPTY_FORM: CactusForm = {
   name:'', description:'', categoryId:'', basePrice:'',
-  forAuction:false, startPrice:'', bidIncrement:'50', auctionHours:'48', videoUrl:'',
+  videoUrl:'',
   nameBn:'', packSize:'', stockQty:'', mfdDate:'', expiryDate:'', sku:'',
 };
 
@@ -50,7 +50,7 @@ const INV_FILTERS: { value: InvFilter; label: string }[] = [
 const INV_PAGE = 50;
 
 const inputCls = (err?: string) => cn(
-  'w-full px-3 py-2.5 text-sm border rounded-lg bg-white dark:bg-gray-900',
+  'w-full px-3 py-2.5 text-sm border rounded-lg bg-cream dark:bg-gray-900',
   'text-gray-900 dark:text-gray-100 placeholder:text-gray-400',
   'focus:outline-none focus:ring-2 focus:ring-forest-500 transition-colors',
   err ? 'border-red-400' : 'border-gray-200 dark:border-gray-700',
@@ -263,7 +263,7 @@ export function AdminPage() {
   }).length;
 
   // ── Chart data ────────────────────────────────────────────
-  const chartData  = stats?.weeklyChart ?? ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>({day:d,revenue:0,bidCount:0}));
+  const chartData  = stats?.weeklyChart ?? ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>({day:d,revenue:0,orders:0}));
   const maxRevenue = Math.max(...chartData.map(d=>d.revenue), 1);
   const todayDay   = new Date().toLocaleDateString('en-US',{weekday:'short'});
 
@@ -278,7 +278,7 @@ export function AdminPage() {
   const openAdd = () => { setEditTarget(null); setForm(EMPTY_FORM); setFormErrors({}); setImageFiles([]); setModalMode('add'); };
   const openEdit = (c: CactusListItem) => {
     setEditTarget(c);
-    setForm({ ...EMPTY_FORM, name:c.name, description:c.description??'', categoryId:String(c.categoryId ?? categories.find(cat=>cat.name===c.categoryName)?.id ?? ''), basePrice:String(c.basePrice), forAuction:c.hasAuction,
+    setForm({ ...EMPTY_FORM, name:c.name, description:c.description??'', categoryId:String(c.categoryId ?? categories.find(cat=>cat.name===c.categoryName)?.id ?? ''), basePrice:String(c.basePrice),
       nameBn:c.nameBn??'', packSize:c.packSize??'', stockQty:c.stockQty==null?'':String(c.stockQty), mfdDate:'', expiryDate:c.expiryDate??'', sku:c.sku??'' });
     setFormErrors({}); setImageFiles([]); setModalMode('edit');
     // The list has no MFD: read it from the product
@@ -291,7 +291,6 @@ export function AdminPage() {
     if (!form.name.trim()) errs.name = 'Name is required.';
     if (!form.categoryId) errs.categoryId = 'Select a category.';
     if (isNaN(parseFloat(form.basePrice)) || parseFloat(form.basePrice) < 0) errs.basePrice = 'Enter a valid price ≥ 0.';
-    if (form.forAuction && isNaN(parseFloat(form.startPrice))) errs.startPrice = 'Starting price required.';
     if (form.stockQty.trim() && !/^\d+$/.test(form.stockQty.trim())) errs.stockQty = 'Enter a whole number (0 or more), or leave empty.';
     if (form.mfdDate && form.expiryDate && form.expiryDate < form.mfdDate) errs.expiryDate = 'Expiry date is before the MFD.';
     setFormErrors(errs);
@@ -305,15 +304,9 @@ export function AdminPage() {
       const fd = new FormData();
       fd.append('name', form.name.trim()); fd.append('description', form.description.trim());
       fd.append('categoryId', form.categoryId); fd.append('basePrice', form.basePrice);
-      fd.append('forAuction', String(form.forAuction));
       fd.append('nameBn', form.nameBn.trim()); fd.append('packSize', form.packSize.trim());
       fd.append('stockQty', form.stockQty.trim()); fd.append('sku', form.sku.trim());
       fd.append('mfdDate', form.mfdDate); fd.append('expiryDate', form.expiryDate);
-      if (form.forAuction) {
-        fd.append('startPrice', form.startPrice || form.basePrice);
-        fd.append('bidIncrement', form.bidIncrement || '50');
-        fd.append('auctionHours', form.auctionHours || '48');
-      }
       if (form.videoUrl.trim()) fd.append('videoUrl', form.videoUrl.trim());
       imageFiles.forEach(file => fd.append('images', file));
       const url = modalMode==='add' ? '/api/cactus' : `/api/cactus/${editTarget?.id}`;
@@ -410,7 +403,7 @@ export function AdminPage() {
       <div className="flex items-start justify-between">
         <div>
           <h1 className="font-display text-3xl text-forest-600 dark:text-white">Admin Dashboard</h1>
-          <p className="text-sm text-gray-400 dark:text-gray-500 mt-0.5">Orders, deliveries, inventory, auctions and payments.</p>
+          <p className="text-sm text-gray-400 dark:text-gray-500 mt-0.5">Orders, deliveries, inventory, sellers, ads and payments.</p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           <button onClick={() => { loadStats(); loadInventory(); loadPendingPayments(); loadAlerts(); loadPeople(); }}
@@ -428,53 +421,50 @@ export function AdminPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* 2×2 stat grid */}
         <div className="grid grid-cols-2 gap-4">
-          {/* Total Species — green accent */}
+          {/* Products — brand accent */}
           <div className="bg-forest-600 rounded-xl p-5 flex flex-col justify-between min-h-[140px]">
             <div className="flex items-start justify-between">
               <p className="text-xs font-bold text-forest-100 uppercase tracking-widest">Total Products</p>
               <span className="text-2xl opacity-80">🧺</span>
             </div>
             {statsLoading ? <div className="h-10 w-16 bg-forest-500 rounded animate-pulse mt-2" />
-              : <p className="font-display text-5xl text-white mt-1">{stats?.totalSpecies ?? 0}</p>}
-            <p className="text-sm text-forest-200 mt-1">{cacti.filter(c=>!c.hasAuction).length} buy-now</p>
+              : <p className="font-display text-5xl text-white mt-1">{stats?.totalProducts ?? 0}</p>}
+            <p className="text-sm text-forest-100 mt-1">{stats?.sellerProducts ?? 0} from sellers</p>
           </div>
-          {/* Live Auctions */}
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col justify-between min-h-[140px]">
+          <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col justify-between min-h-[140px]">
             <div className="flex items-start justify-between">
-              <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Live Auctions</p>
-              <span className="text-2xl opacity-60">🔨</span>
+              <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Orders Today</p>
+              <span className="text-2xl opacity-60">📦</span>
             </div>
             {statsLoading ? <div className="h-10 w-12 bg-gray-100 dark:bg-gray-800 rounded animate-pulse mt-2" />
-              : <p className="font-display text-5xl text-gray-900 dark:text-white mt-1">{stats?.liveAuctions ?? 0}</p>}
-            <p className="text-sm text-forest-600 dark:text-forest-400 mt-1">active right now</p>
+              : <p className="font-display text-5xl text-gray-900 dark:text-white mt-1">{stats?.ordersToday ?? 0}</p>}
+            <p className="text-sm text-forest-600 dark:text-forest-400 mt-1">{formatPrice(stats?.revenueToday ?? 0)} paid today</p>
           </div>
-          {/* Bids Today */}
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col justify-between min-h-[140px]">
+          <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col justify-between min-h-[140px]">
             <div className="flex items-start justify-between">
-              <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Bids Today</p>
-              <span className="text-2xl opacity-60">💰</span>
+              <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Sellers</p>
+              <span className="text-2xl opacity-60">🏪</span>
             </div>
             {statsLoading ? <div className="h-10 w-12 bg-gray-100 dark:bg-gray-800 rounded animate-pulse mt-2" />
-              : <p className="font-display text-5xl text-gray-900 dark:text-white mt-1">{stats?.bidsToday ?? 0}</p>}
-            <p className="text-sm text-forest-600 dark:text-forest-400 mt-1">{formatPrice((stats?.bidsTodayValue??0))} total value</p>
+              : <p className="font-display text-5xl text-gray-900 dark:text-white mt-1">{stats?.sellersApproved ?? 0}</p>}
+            <p className="text-sm text-forest-600 dark:text-forest-400 mt-1">{stats?.sellersPending ? `${stats.sellersPending} waiting for approval` : 'approved shops'}</p>
           </div>
-          {/* Registered Bidders */}
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col justify-between min-h-[140px]">
+          <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col justify-between min-h-[140px]">
             <div className="flex items-start justify-between">
-              <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Registered Bidders</p>
-              <span className="text-2xl opacity-60">👤</span>
+              <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Live Ads</p>
+              <span className="text-2xl opacity-60">📣</span>
             </div>
             {statsLoading ? <div className="h-10 w-12 bg-gray-100 dark:bg-gray-800 rounded animate-pulse mt-2" />
-              : <p className="font-display text-5xl text-gray-900 dark:text-white mt-1">{stats?.uniqueBidders ?? 0}</p>}
-            <p className="text-sm text-forest-600 dark:text-forest-400 mt-1">all time</p>
+              : <p className="font-display text-5xl text-gray-900 dark:text-white mt-1">{stats?.activeAds ?? 0}</p>}
+            <p className="text-sm text-forest-600 dark:text-forest-400 mt-1">{formatPrice(stats?.adIncomeMonth ?? 0)} ad income this month</p>
           </div>
         </div>
 
         {/* Revenue chart */}
-        <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col">
+        <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col">
           <div className="flex items-start justify-between mb-1">
             <div>
-              <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">Weekly Auction Revenue</p>
+              <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">Weekly Sales</p>
               <p className="text-xs text-gray-400 mt-0.5">Past 7 days</p>
             </div>
             <div className="text-right">
@@ -485,18 +475,18 @@ export function AdminPage() {
           <div className="flex items-end gap-2 flex-1 min-h-[120px] mt-4">
             {statsLoading
               ? [62,45,75,50,90,80,65].map((h,i)=><div key={i} className="flex-1 rounded-t bg-gray-100 dark:bg-gray-800 animate-pulse" style={{height:`${h}%`}}/>)
-              : chartData.map(({day,revenue,bidCount})=>{
+              : chartData.map(({day,revenue,orders})=>{
                   const pct=Math.max(Math.round((revenue/maxRevenue)*100),revenue>0?4:0);
                   const isToday=day===todayDay;
                   return (
                     <div key={day} className="flex flex-col items-center gap-1 flex-1 group">
                       <div className="relative w-full flex items-end" style={{height:'100%'}}>
-                        <div title={`${day}: ${formatPrice(revenue)} (${bidCount} bids)`}
+                        <div title={`${day}: ${formatPrice(revenue)} (${orders} orders)`}
                           style={{height:pct>0?`${pct}%`:'3px'}}
                           className={cn('w-full rounded-t transition-all duration-500 cursor-pointer',isToday?'bg-terracotta-400 hover:bg-terracotta-500':'bg-forest-400 dark:bg-forest-600 hover:bg-forest-500')}/>
                         <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex flex-col items-center pointer-events-none z-10">
                           <div className="bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-[10px] font-medium px-2 py-1 rounded whitespace-nowrap shadow">
-                            {formatPrice(revenue)} · {bidCount} bid{bidCount!==1?'s':''}
+                            {formatPrice(revenue)} · {orders} order{orders!==1?'s':''}
                           </div>
                           <div className="w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900 dark:border-t-white"/>
                         </div>
@@ -513,8 +503,11 @@ export function AdminPage() {
       {/* ── Orders (live) ───────────────────────────────────── */}
       <OrdersPanel people={people} />
 
+      {/* ── Sellers (marketplace) ───────────────────────────── */}
+      <SellersPanel />
+
       {/* ── Inventory table ──────────────────────────────────── */}
-      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+      <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
           <div className="flex items-center gap-3">
             <h2 className="font-display text-xl text-gray-900 dark:text-white">Inventory</h2>
@@ -526,7 +519,7 @@ export function AdminPage() {
           </div>
           <input type="text" value={search} onChange={e=>{ setSearch(e.target.value); setInvShown(INV_PAGE); }}
             placeholder="Search name, বাংলা, SKU…"
-            className="w-56 px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500"/>
+            className="w-56 px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-cream dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500"/>
         </div>
         <div className="flex gap-2 flex-wrap px-5 py-3 border-b border-gray-100 dark:border-gray-800">
           {INV_FILTERS.map(f => (
@@ -555,8 +548,8 @@ export function AdminPage() {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 dark:bg-gray-800/60">
                 <tr>
-                  {['Name','Category','Price','Qty','Expiry','Auction','Stock','Actions'].map(h=>(
-                    <th key={h} className={cn('px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider',h==='Price'||h==='Qty'?'text-right':h==='Auction'?'text-center':'text-left')}>{h}</th>
+                  {['Name','Category','Price','Qty','Expiry','Seller','Stock','Actions'].map(h=>(
+                    <th key={h} className={cn('px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider',h==='Price'||h==='Qty'?'text-right':h==='Seller'?'text-center':'text-left')}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -591,7 +584,7 @@ export function AdminPage() {
                       })() : <span className="text-xs text-gray-300 dark:text-gray-600">—</span>}
                     </td>
                     <td className="px-4 py-3 text-center">
-                      {c.hasAuction?<Badge variant="danger" pulse>Live</Badge>:<Badge variant="outline">Buy Now</Badge>}
+                      {c.sellerName ? <span className="text-xs text-gray-600 dark:text-gray-300">{c.sellerName}</span> : <Badge variant="outline">Amar Gram</Badge>}{c.sponsored && <span className="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400 text-amber-950">AD</span>}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-col items-start gap-1">
@@ -599,7 +592,7 @@ export function AdminPage() {
                           title={c.inStock!==false ? 'Click to mark Out of Stock' : 'Click to mark In Stock (emails everyone waiting)'}
                           className={cn('inline-flex items-center gap-2 pl-1 pr-2.5 h-7 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors disabled:opacity-50',
                             c.inStock!==false ? 'bg-forest-100 dark:bg-forest-900 text-forest-700 dark:text-forest-300' : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300')}>
-                          <span className={cn('w-5 h-5 rounded-full shadow transition-colors', c.inStock!==false ? 'bg-forest-600' : 'bg-white dark:bg-gray-400')} />
+                          <span className={cn('w-5 h-5 rounded-full shadow transition-colors', c.inStock!==false ? 'bg-forest-600' : 'bg-cream dark:bg-gray-400')} />
                           {c.inStock!==false ? 'In Stock' : 'Out of Stock'}
                         </button>
                         {(alerts[c.id] ?? 0) > 0 && (
@@ -648,7 +641,7 @@ export function AdminPage() {
       {/* ════════════════════════════════════════════════════════
           PAYMENT VERIFICATION SECTION
       ════════════════════════════════════════════════════════ */}
-      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+      <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800 bg-amber-50 dark:bg-amber-950/30">
           <div className="flex items-center gap-3">
@@ -757,7 +750,7 @@ export function AdminPage() {
                     {/* Customer + payment details */}
                     <div className="flex flex-col gap-3">
                       <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Customer Details</p>
-                      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4 flex flex-col gap-2 text-sm">
+                      <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4 flex flex-col gap-2 text-sm">
                         {[
                           { label:'Name',    value:`${order.firstName} ${order.lastName}` },
                           { label:'Email',   value:order.email },
@@ -772,7 +765,7 @@ export function AdminPage() {
                       </div>
 
                       <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Payment Details</p>
-                      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4 flex flex-col gap-2 text-sm">
+                      <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4 flex flex-col gap-2 text-sm">
                         {[
                           { label:'Method',  value:'Google Pay / UPI' },
                           { label:'Amount',  value:`${formatPrice(order.total)}` },
@@ -798,7 +791,7 @@ export function AdminPage() {
                     {/* Items + rejection note + audit */}
                     <div className="flex flex-col gap-3">
                       <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Order Items</p>
-                      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4 flex flex-col gap-2">
+                      <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4 flex flex-col gap-2">
                         {(order.items??[]).map((item,i)=>(
                           <div key={i} className="flex items-center justify-between text-sm">
                             <span className="text-gray-700 dark:text-gray-300">{item.name} <span className="text-gray-400">×{item.quantity}</span></span>
@@ -816,14 +809,14 @@ export function AdminPage() {
                         <textarea rows={2} placeholder="e.g. Transaction ID not found in bank records…"
                           value={rejectNotes[order.id]??''}
                           onChange={e=>setRejectNotes(prev=>({...prev,[order.id]:e.target.value}))}
-                          className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500 resize-none"/>
+                          className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-cream dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500 resize-none"/>
                       </div>
 
                       {/* Audit log */}
                       {auditLogs[order.id] && auditLogs[order.id].length > 0 && (
                         <div>
                           <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Audit Log</p>
-                          <div className="flex flex-col gap-1.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-3">
+                          <div className="flex flex-col gap-1.5 bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-3">
                             {auditLogs[order.id].map(entry=>(
                               <div key={entry.id} className="flex items-start gap-2 text-xs">
                                 <span className={cn('font-bold mt-0.5',entry.action==='approved'?'text-forest-600 dark:text-forest-400':'text-red-500')}>
@@ -862,7 +855,7 @@ export function AdminPage() {
       {modalMode && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
           onClick={e=>{ if(e.target===e.currentTarget) closeModal(); }}>
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl w-full max-w-xl max-h-[92vh] flex flex-col">
+          <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl w-full max-w-xl max-h-[92vh] flex flex-col">
 
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 dark:border-gray-800 flex-shrink-0">
               <div>
@@ -950,48 +943,6 @@ export function AdminPage() {
                   onChange={e=>setForm({...form,videoUrl:e.target.value})} className={inputCls()}/>
               </Field>
 
-              {/* Auction toggle */}
-              <div className="flex flex-col gap-3">
-                <div onClick={()=>setForm({...form,forAuction:!form.forAuction})}
-                  className={cn('flex items-center justify-between p-4 rounded-xl border-2 cursor-pointer transition-all',
-                    form.forAuction?'border-red-400 bg-red-50 dark:bg-red-950':'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800')}>
-                  <div>
-                    <p className={cn('text-sm font-semibold',form.forAuction?'text-red-700 dark:text-red-300':'text-gray-700 dark:text-gray-300')}>🔨 Enable Live Auction</p>
-                    <p className={cn('text-xs mt-0.5',form.forAuction?'text-red-500':'text-gray-400')}>
-                      {form.forAuction?'This product will be listed for bidding.':'Toggle on to list for auction instead of direct purchase.'}
-                    </p>
-                  </div>
-                  <div className={cn('w-11 h-6 rounded-full relative transition-colors flex-shrink-0',form.forAuction?'bg-red-500':'bg-gray-300 dark:bg-gray-600')}>
-                    <div className={cn('absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform',form.forAuction?'translate-x-5':'translate-x-0.5')}/>
-                  </div>
-                </div>
-                {form.forAuction && (
-                  <div className="grid grid-cols-3 gap-3 p-4 border border-red-100 dark:border-red-900 rounded-xl bg-white dark:bg-gray-900">
-                    <Field label="Starting Bid (₹)" required error={formErrors.startPrice}>
-                      <div className="relative">
-                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">₹</span>
-                        <input type="number" min="0" step="1" placeholder="499" value={form.startPrice}
-                          onChange={e=>setForm({...form,startPrice:e.target.value})}
-                          className={cn(inputCls(formErrors.startPrice),'pl-6 text-xs py-2')}/>
-                      </div>
-                    </Field>
-                    <Field label="Increment (₹)">
-                      <div className="relative">
-                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">₹</span>
-                        <input type="number" min="1" step="1" placeholder="50" value={form.bidIncrement}
-                          onChange={e=>setForm({...form,bidIncrement:e.target.value})}
-                          className={cn(inputCls(),'pl-6 text-xs py-2')}/>
-                      </div>
-                    </Field>
-                    <Field label="Duration (hrs)" error={formErrors.auctionHours}>
-                      <input type="number" min="1" max="168" step="1" placeholder="48" value={form.auctionHours}
-                        onChange={e=>setForm({...form,auctionHours:e.target.value})}
-                        className={cn(inputCls(formErrors.auctionHours),'text-xs py-2')}/>
-                    </Field>
-                    <p className="col-span-3 text-[11px] text-gray-400">Auction ends in {form.auctionHours||'?'} hours from now.</p>
-                  </div>
-                )}
-              </div>
             </div>
 
             <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 dark:border-gray-800 flex-shrink-0 bg-gray-50 dark:bg-gray-800/50 rounded-b-2xl">

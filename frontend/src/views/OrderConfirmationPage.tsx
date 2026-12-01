@@ -200,7 +200,7 @@ export function OrderConfirmationPage() {
         </div>
 
         {/* What happens next */}
-        <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 mb-5">
+        <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 mb-5">
           <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">What happens next?</p>
           <div className="flex flex-col gap-4">
             {[
@@ -226,7 +226,7 @@ export function OrderConfirmationPage() {
         </div>
 
         {/* Items ordered */}
-        <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 mb-5">
+        <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 mb-5">
           <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">Items Ordered</p>
           <div className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
             {order.items.map((item) => (
@@ -259,7 +259,7 @@ export function OrderConfirmationPage() {
 
         {/* Delivery + payment summary */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4">
+          <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4">
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">📍 Deliver To</p>
             <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
               {order.address.firstName} {order.address.lastName}<br />
@@ -267,7 +267,7 @@ export function OrderConfirmationPage() {
               {order.address.city}, {order.address.state} {order.address.zip}
             </p>
           </div>
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4">
+          <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4">
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">💳 Payment</p>
             <p className="text-sm text-gray-700 dark:text-gray-300">{METHOD_LABELS[order.method] ?? order.method}</p>
             <p className="text-xs text-gray-400 mt-1">

@@ -9,6 +9,6 @@
 //   const { showToast } = useToast();
 //   showToast('Bid placed!');
 //   showToast('Something went wrong.', 'error');
-//   showToast('Tip: auctions close in 1 hr.', 'info');
+//   showToast('Tip: fresh stock arrives every morning.', 'info');
 
 export { ToastProvider, useToast } from '../../context/ToastContext';

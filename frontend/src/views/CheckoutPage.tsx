@@ -56,8 +56,8 @@ function StepBar({ current }: { current: Step }) {
             <div className={cn(
               'w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold border-2 transition-all',
               i < idx   ? 'bg-forest-600 border-forest-600 text-white'
-              : i===idx ? 'bg-white dark:bg-gray-900 border-forest-600 text-forest-600'
-              :           'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-400',
+              : i===idx ? 'bg-cream dark:bg-gray-900 border-forest-600 text-forest-600'
+              :           'bg-cream dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-400',
             )}>
               {i < idx ? '✓' : step.icon}
             </div>
@@ -94,7 +94,7 @@ function Field({ label, error, children }: {
 }
 
 const inputCls = (err?: string) => cn(
-  'w-full px-3 py-2.5 text-sm border rounded-lg bg-white dark:bg-gray-900',
+  'w-full px-3 py-2.5 text-sm border rounded-lg bg-cream dark:bg-gray-900',
   'text-gray-900 dark:text-gray-100 placeholder:text-gray-400',
   'focus:outline-none focus:ring-2 focus:ring-forest-500 transition-colors',
   err ? 'border-red-400' : 'border-gray-200 dark:border-gray-700',
@@ -269,7 +269,7 @@ export function CheckoutPage() {
 
   // ── Order summary sidebar ─────────────────────────────────
   const OrderSummary = () => (
-    <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 sticky top-4">
+    <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 sticky top-4">
       <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">Order Summary</p>
       <div className="flex flex-col gap-2 mb-4 max-h-52 overflow-y-auto">
         {shownItems.map(item => (
@@ -345,7 +345,7 @@ export function CheckoutPage() {
 
           {/* ── STEP 1: Address ─── */}
           {step === 'address' && (
-            <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-6">
+            <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-6">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
                 <h2 className="font-display text-xl text-gray-900 dark:text-white">Delivery Address</h2>
                 <button type="button" onClick={shareMyLocation} disabled={locating}
@@ -426,7 +426,7 @@ export function CheckoutPage() {
             <div className="flex flex-col gap-4">
 
               {/* Address summary */}
-              <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5">
+              <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5">
                 <div className="flex items-center justify-between mb-3">
                   <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">📍 Delivery Address</p>
                   <button onClick={() => setStep('address')} disabled={placing}
@@ -446,7 +446,7 @@ export function CheckoutPage() {
               </div>
 
               {/* Payment */}
-              <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5">
+              <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5">
                 <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">💳 Payment</p>
                 {paymentsReady || !config.loaded ? (
                   <>
@@ -464,7 +464,7 @@ export function CheckoutPage() {
               </div>
 
               {/* Items */}
-              <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5">
+              <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5">
                 <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">🧺 Items ({shownItems.length})</p>
                 <div className="flex flex-col gap-3">
                   {shownItems.map(item => (

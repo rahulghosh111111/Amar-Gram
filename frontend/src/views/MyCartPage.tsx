@@ -34,7 +34,7 @@ export function MyCartPage() {
           title="Your cart is empty"
           description="Looks like you haven't added anything yet. Browse the shop and fill your basket!"
           action={{ label: 'Browse Collection', onClick: () => router.push('/home') }}
-          secondaryAction={{ label: 'View Auctions', onClick: () => router.push('/auctions') }}
+          secondaryAction={{ label: 'All categories', onClick: () => router.push('/categories') }}
         />
       </div>
     );
@@ -90,7 +90,7 @@ export function MyCartPage() {
           )}
 
           {/* Items */}
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+          <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
             {items.map((item, idx) => (
               <div
                 key={item.id}
@@ -176,7 +176,7 @@ export function MyCartPage() {
         <div className="flex flex-col gap-4">
 
           {/* Price breakdown */}
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4 flex flex-col gap-3">
+          <div className="bg-cream dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4 flex flex-col gap-3">
             <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">Order Summary</p>
 
             <div className="flex flex-col gap-2 text-sm">

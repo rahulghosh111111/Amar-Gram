@@ -32,8 +32,8 @@ export function Badge({ children, variant = 'default', pulse = false, className 
     >
       {pulse && (
         <span className="relative flex h-2 w-2">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-60" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cream opacity-60" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-cream" />
         </span>
       )}
       {children}

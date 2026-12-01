@@ -39,7 +39,7 @@ function Field({ label, type = 'text', value, onChange, error, placeholder, auto
       <div className="relative">
         <input type={isPwd && show ? 'text' : type} value={value} onChange={e => onChange(e.target.value)}
           placeholder={placeholder} autoComplete={autoComplete} inputMode={inputMode} maxLength={maxLength}
-          className={cn('w-full px-3 py-2.5 text-sm border rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500 transition-colors', error ? 'border-red-400' : 'border-gray-200 dark:border-gray-700', isPwd && 'pr-10', className)} />
+          className={cn('w-full px-3 py-2.5 text-sm border rounded-lg bg-cream dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-forest-500 transition-colors', error ? 'border-red-400' : 'border-gray-200 dark:border-gray-700', isPwd && 'pr-10', className)} />
         {isPwd && <button type="button" tabIndex={-1} onClick={() => setShow(s => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs" aria-label={show ? 'Hide password' : 'Show password'}>{show ? '🙈' : '👁'}</button>}
       </div>
       {error && <p className="text-xs text-red-500">{error}</p>}
@@ -50,7 +50,7 @@ function Field({ label, type = 'text', value, onChange, error, placeholder, auto
 function GoogleButton({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" onClick={onClick}
-      className="w-full py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-100 text-sm font-semibold flex items-center justify-center gap-3 transition-colors">
+      className="w-full py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-cream dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-100 text-sm font-semibold flex items-center justify-center gap-3 transition-colors">
       <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
         <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/>
         <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
@@ -154,7 +154,7 @@ export function AuthModal({ isOpen, onClose, reason, defaultTab = 'login' }: Aut
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-md overflow-hidden max-h-[calc(100vh-2rem)] overflow-y-auto">
+      <div className="bg-cream dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-md overflow-hidden max-h-[calc(100vh-2rem)] overflow-y-auto">
         <div className="relative px-6 pt-6 pb-4 text-center border-b border-gray-100 dark:border-gray-800">
           <BrandMark size={56} className="mx-auto mb-2" />
           <h2 className="text-xl font-bold tracking-[0.12em] text-forest-600 dark:text-white">AMAR GRAM</h2>

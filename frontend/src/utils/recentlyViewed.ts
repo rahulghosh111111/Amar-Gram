@@ -19,7 +19,7 @@ export function rememberViewed(p: CactusDetail): CactusListItem[] {
   const before = readRecent();
   const item: CactusListItem = {
     id: p.id, name: p.name, description: p.description, categoryName: p.categoryName, categoryId: p.categoryId,
-    basePrice: Number(p.basePrice), hasAuction: !!p.auction, inStock: p.inStock !== false,
+    basePrice: Number(p.basePrice), inStock: p.inStock !== false,
     thumbnailUrl: p.media.find(m => m.type === 'Image')?.url ?? null,
     rating: p.rating, ratingCount: p.ratingCount,
   };

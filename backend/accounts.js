@@ -52,6 +52,7 @@ const sha256b64url = s => crypto.createHash('sha256').update(s).digest('base64ur
  */
 export async function userPayload(pool, row) {
   let isDelivery = false;
+  const { rows: [seller] } = await pool.query('SELECT status FROM sellers WHERE user_id=$1', [row.id]).catch(() => ({ rows: [] }));
   if (row.email_verified && row.email) {
     const { rows } = await pool.query('SELECT 1 FROM delivery_people WHERE LOWER(email)=LOWER($1)', [row.email]);
     isDelivery = rows.length > 0;
@@ -59,6 +60,7 @@ export async function userPayload(pool, row) {
   return {
     id: row.id, username: row.username, email: row.email, role: row.role,
     avatar: row.avatar ?? null, emailVerified: Boolean(row.email_verified), isDelivery,
+    sellerStatus: seller?.status ?? null,   // null | 'pending' | 'approved' | 'rejected' | 'suspended'
   };
 }
 

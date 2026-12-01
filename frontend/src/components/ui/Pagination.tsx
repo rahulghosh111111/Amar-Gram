@@ -104,7 +104,7 @@ function PageBtn({
           ? 'bg-forest-600 border-forest-600 text-white shadow-sm'
           : disabled
           ? 'border-gray-200 dark:border-gray-700 text-gray-300 dark:text-gray-600 cursor-not-allowed bg-transparent'
-          : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 bg-white dark:bg-gray-900 hover:border-forest-400 hover:text-forest-600 dark:hover:text-forest-400',
+          : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 bg-cream dark:bg-gray-900 hover:border-forest-400 hover:text-forest-600 dark:hover:text-forest-400',
       )}
     >
       {label}
