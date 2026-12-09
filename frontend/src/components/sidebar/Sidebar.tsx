@@ -40,10 +40,6 @@ export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onClose }: Si
       ],
     },
     {
-      title: 'Browse',
-      items: [{ to: '/categories', icon: '🗂️', label: 'Categories', protected: false }],
-    },
-    {
       title: 'Sell',
       items: isSeller
         ? [{ to: '/seller', icon: '🏪', label: 'Seller Dashboard', protected: true }]
